@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"github.com/Ben-guanzhi/dbcore/sqltext"
+	hostcatalog "github.com/Ben-guanzhi/host-sdk/catalog"
+	hostfilters "github.com/Ben-guanzhi/host-sdk/filters"
 
 	"tablepro-go/internal/catalogmodel"
 	"tablepro-go/internal/changes"
@@ -48,31 +50,18 @@ const likeEscape = "/"
 // table actually has. Conditions are ANDed: the bar narrows the page, and a row
 // has to satisfy every condition on it.
 func Where(dbType string, table string, columns []catalogmodel.ColumnInfo, conditions []Condition) (string, error) {
-	if len(conditions) == 0 {
-		return "", nil
+	// L2 host-sdk owns the rendering now; this package keeps the product's
+	// catalog shape and adapts it at the boundary. The local render helper
+	// below stays only for the existing per-condition test surface.
+	cols := make([]hostcatalog.ColumnInfo, len(columns))
+	for i, col := range columns {
+		cols[i] = hostcatalog.ColumnInfo{Name: col.Name, Type: col.Type}
 	}
-	byName := make(map[string]catalogmodel.ColumnInfo, len(columns))
-	for _, col := range columns {
-		byName[strings.ToLower(col.Name)] = col
+	conds := make([]hostfilters.Condition, len(conditions))
+	for i, f := range conditions {
+		conds[i] = hostfilters.Condition{Column: f.Column, Op: f.Op, Value: f.Value}
 	}
-
-	rendered := make([]string, 0, len(conditions))
-	for _, filter := range conditions {
-		col, ok := byName[strings.ToLower(strings.TrimSpace(filter.Column))]
-		if !ok {
-			return "", fmt.Errorf("%s is not a column of %s", filter.Column, table)
-		}
-		quoted, err := sqltext.QuoteIdent(dbType, col.Name)
-		if err != nil {
-			return "", err
-		}
-		condition, err := render(dbType, col.Type, quoted, filter)
-		if err != nil {
-			return "", fmt.Errorf("%s: %w", col.Name, err)
-		}
-		rendered = append(rendered, condition)
-	}
-	return " WHERE " + strings.Join(rendered, " AND "), nil
+	return hostfilters.Where(dbType, table, cols, conds)
 }
 
 // render builds one condition. colType is the column's declared type, which

@@ -60,6 +60,10 @@ require (
 // dialect layer from the sibling dbcore module (dbcore/sqltext).
 require github.com/Ben-guanzhi/dbcore v0.18.4
 
+// host-sdk v0.1.0: L2 platform services, consumed via versioned require
+// (no local replace — go.work is local-only and never seen by CI).
+require github.com/Ben-guanzhi/host-sdk v0.1.0
+
 require (
 	github.com/Ben-guanzhi/TableProGo/tableproxlsx v0.1.0
 	github.com/alicebob/miniredis/v2 v2.40.0
