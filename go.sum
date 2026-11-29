@@ -18,6 +18,8 @@ github.com/Ben-guanzhi/host-sdk v0.1.0 h1:SJMZbn0rL/BTnjFbdxqyQXyKmdcrMKF7KuNgAz
 github.com/Ben-guanzhi/host-sdk v0.1.0/go.mod h1:EfIPo6D0zHHm0WrFUc0D50wtndAmf3AQsdYaTuf3Upo=
 github.com/Ben-guanzhi/host-sdk v0.2.0 h1:qqRZlS63pcXNDlwbRl8rrgyqTJRhuCWlxgLSxpY9FHs=
 github.com/Ben-guanzhi/host-sdk v0.2.0/go.mod h1:EfIPo6D0zHHm0WrFUc0D50wtndAmf3AQsdYaTuf3Upo=
+github.com/Ben-guanzhi/host-sdk v0.2.1 h1:q0O1D9XN7QvbszSFPC2Yb9KC2Upd3mZy+fa8FAHfpz4=
+github.com/Ben-guanzhi/host-sdk v0.2.1/go.mod h1:EfIPo6D0zHHm0WrFUc0D50wtndAmf3AQsdYaTuf3Upo=
 github.com/adrg/xdg v0.5.3 h1:xRnxJXne7+oWDatRhR1JLnvuccuIeCoBu2rtuLqQB78=
 github.com/adrg/xdg v0.5.3/go.mod h1:nlTsY+NNiCBGCK2tpm09vRqfVzrc2fLmXGpBLF0zlTQ=
 github.com/alicebob/miniredis/v2 v2.40.0 h1:6IgTQbvm2JiMYZ8yur/acNJzVjtSOWCelxXbk/LUBXc=

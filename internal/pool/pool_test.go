@@ -66,13 +66,10 @@ func TestGetEvictsLeastRecentlyUsed(t *testing.T) {
 	if s.Len() != 2 {
 		t.Fatalf("len = %d, want 2", s.Len())
 	}
-	s.mu.Lock()
-	_, hasA := s.pools["a"]
-	_, hasB := s.pools["b"]
-	_, hasC := s.pools["c"]
-	s.mu.Unlock()
-	if !hasA || hasC == false || hasB {
-		t.Fatalf("cache = a:%v b:%v c:%v, want b evicted", hasA, hasB, hasC)
+	// Order is least- to most-recently-used: b was evicted, a was re-touched.
+	order := s.Order()
+	if len(order) != 2 || order[0] != "a" || order[1] != "c" {
+		t.Fatalf("order = %v, want [a c] (b evicted)", order)
 	}
 }
 
@@ -213,8 +210,8 @@ func TestGetSlowOpenerDoesNotBlockOtherDatabases(t *testing.T) {
 // asynchronously, so the gate waits for the global count to drop.
 func TestGlobalGateEvictsOldestPool(t *testing.T) {
 	oldMax, oldTimeout := GlobalMaxPools, GlobalGateTimeout
-	GlobalMaxPools, GlobalGateTimeout = 2, 2*time.Second
-	defer func() { GlobalMaxPools, GlobalGateTimeout = oldMax, oldTimeout }()
+	SetGlobalLimits(2, 2*time.Second)
+	defer func() { SetGlobalLimits(oldMax, oldTimeout) }()
 
 	s := New(func(database string) (*sql.DB, error) {
 		return sql.Open("sqlite3", ":memory:")
@@ -232,15 +229,12 @@ func TestGlobalGateEvictsOldestPool(t *testing.T) {
 	if _, err := s.Get("c"); err != nil {
 		t.Fatalf("Get at the global limit: %v", err)
 	}
-	s.mu.Lock()
-	_, hasA := s.pools["a"]
-	_, hasC := s.pools["c"]
-	s.mu.Unlock()
-	if hasA {
-		t.Fatal("the oldest pool must be evicted to make room")
+	order := s.Order()
+	if len(order) != 2 || order[0] == "a" {
+		t.Fatalf("order = %v, want the oldest pool evicted", order)
 	}
-	if !hasC {
-		t.Fatal("the new pool must be dialed")
+	if order[len(order)-1] != "c" {
+		t.Fatalf("order = %v, want the new pool most-recently-used", order)
 	}
 }
 
@@ -248,8 +242,8 @@ func TestGlobalGateEvictsOldestPool(t *testing.T) {
 // rather than spin forever at the global gate.
 func TestGlobalGateEmptySetTimesOut(t *testing.T) {
 	oldMax, oldTimeout := GlobalMaxPools, GlobalGateTimeout
-	GlobalMaxPools, GlobalGateTimeout = 1, 300*time.Millisecond
-	defer func() { GlobalMaxPools, GlobalGateTimeout = oldMax, oldTimeout }()
+	SetGlobalLimits(1, 300*time.Millisecond)
+	defer func() { SetGlobalLimits(oldMax, oldTimeout) }()
 
 	filler := New(func(string) (*sql.DB, error) {
 		return sql.Open("sqlite3", ":memory:")
