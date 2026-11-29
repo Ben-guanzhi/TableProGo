@@ -419,6 +419,11 @@ func TestKillAndRecover(t *testing.T) {
 // buildNavopSSH builds the REAL plugin binary from plugins/navop-ssh.
 func buildNavopSSH(t *testing.T) string {
 	t.Helper()
+	// The plugin dials through sshx's TOFU store in its OWN process: a plain
+	// in-test store swap cannot reach it. The env var override crosses the
+	// process boundary and points the TOFU file at this test's temp dir, so a
+	// recorded 127.0.0.1:<port> from an earlier run cannot reject this one.
+	t.Setenv("TABLEPRO_SSH_KNOWN_HOSTS", filepath.Join(t.TempDir(), "known-hosts.json"))
 	root, err := filepath.Abs(filepath.Join("..", ".."))
 	if err != nil {
 		t.Fatal(err)

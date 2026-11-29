@@ -33,7 +33,12 @@ type HostKeyStore struct {
 func NewHostKeyStore(path string) *HostKeyStore { return &HostKeyStore{path: path} }
 
 // DefaultHostKeyPath 是默认的主机密钥文件位置（与连接状态同目录）。
+// TABLEPRO_SSH_KNOWN_HOSTS 可覆盖——测试用它把 TOFU 存档隔进临时目录：
+// 插件是独立进程，测试进程内替换 store 影响不到它，只有环境变量能穿过。
 func DefaultHostKeyPath() string {
+	if p := os.Getenv("TABLEPRO_SSH_KNOWN_HOSTS"); p != "" {
+		return p
+	}
 	base, err := os.UserConfigDir()
 	if err != nil || base == "" {
 		base = "."

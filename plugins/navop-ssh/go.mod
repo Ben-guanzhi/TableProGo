@@ -1,18 +1,18 @@
 module navop-ssh
 
-go 1.25.0
+go 1.26.0
 
 require (
-	github.com/Ben-guanzhi/dbcore v0.2.0
-	golang.org/x/crypto v0.55.0
+	github.com/Ben-guanzhi/dbcore v0.18.4
+	golang.org/x/crypto v0.59.0
 	tablepro-go v0.0.0
 )
 
 require (
 	github.com/kr/fs v0.1.0 // indirect
 	github.com/pkg/sftp v1.13.12 // indirect
-	golang.org/x/net v0.58.0 // indirect
-	golang.org/x/sys v0.47.0 // indirect
+	golang.org/x/net v0.63.0 // indirect
+	golang.org/x/sys v0.50.0 // indirect
 )
 
 // W-T1: the navop-ssh workbench plugin builds against the host's shared SSH
