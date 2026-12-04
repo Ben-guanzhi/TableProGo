@@ -354,6 +354,7 @@ func (s *Server) tools() []tool {
 				"format":     {Type: "string", Desc: "输出格式: json（默认）或 compact（制表符分隔，省 token）"},
 			}),
 		},
+		streamQueryToolDefinition(),
 	}
 	if s.writeAllowed() {
 		list = append(list, tool{
@@ -418,6 +419,8 @@ func (s *Server) dispatch(name string, args map[string]interface{}) (string, err
 		return s.sampleTable(arg("connection"), arg("database"), arg("schema"), arg("table"), args["limit"], arg("format"))
 	case "query":
 		return s.query(arg("connection"), arg("database"), arg("sql"), arg("format"))
+	case "stream_query":
+		return s.streamQuery(arg("connection"), arg("database"), arg("sql"), args["chunkRows"])
 	case "execute":
 		if !s.writeAllowed() {
 			return "", fmt.Errorf("这个服务是只读的：execute 不可用")
