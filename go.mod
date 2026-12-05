@@ -69,11 +69,10 @@ require github.com/Ben-guanzhi/host-sdk v1.1.0
 require github.com/Ben-guanzhi/TableProGo/extensions v0.1.0
 
 require (
-	github.com/Ben-guanzhi/TableProGo/tableproxlsx v0.1.0
+	github.com/Ben-guanzhi/TableProGo/tableproxlsx v0.1.3
 	github.com/alicebob/miniredis/v2 v2.40.0
 	github.com/pkg/sftp v1.13.12
 	golang.org/x/crypto v0.59.0
 	golang.org/x/net v0.63.0
 	golang.org/x/text v0.44.0
 )
-
