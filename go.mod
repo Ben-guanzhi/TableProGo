@@ -16,6 +16,7 @@ require (
 
 require (
 	filippo.io/edwards25519 v1.2.0 // indirect
+	github.com/Ben-guanzhi/workspace-spec/gen/go/spec v0.9.0 // indirect
 	github.com/adrg/xdg v0.5.3 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/coder/websocket v1.8.14 // indirect
@@ -41,6 +42,7 @@ require (
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	github.com/richardlehane/mscfb v1.0.7 // indirect
 	github.com/richardlehane/msoleps v1.0.6 // indirect
+	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 // indirect
 	github.com/shopspring/decimal v1.4.0 // indirect
 	github.com/sophon-zt/sql-driver/dameng v0.0.5 // indirect
 	github.com/tiendc/go-deepcopy v1.7.2 // indirect
@@ -63,10 +65,10 @@ require github.com/Ben-guanzhi/dbcore v0.18.4
 // host-sdk: L2 platform services, consumed via versioned require; v1.1.0 adds
 // the extension runtime (ADR-001 / P2)
 // (no local replace — go.work is local-only and never seen by CI).
-require github.com/Ben-guanzhi/host-sdk v1.1.0
+require github.com/Ben-guanzhi/host-sdk v1.2.0
 
 // Built-in extensions (ADR-001 / P2): separate module, versioned require.
-require github.com/Ben-guanzhi/TableProGo/extensions v0.1.0
+require github.com/Ben-guanzhi/TableProGo/extensions v0.2.0
 
 require (
 	github.com/Ben-guanzhi/TableProGo/tableproxlsx v0.1.3
