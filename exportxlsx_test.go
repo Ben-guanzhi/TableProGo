@@ -14,6 +14,7 @@ import (
 // comes back is a file a browser can save rather than JSON text.
 func TestWorkbookToGuardrails(t *testing.T) {
 	app := &App{}
+	registerBuiltins(t, app)
 	one := []tableproxlsx.Column{{Name: "id", Type: "INTEGER"}}
 	rows := [][]interface{}{{float64(1)}}
 
@@ -54,6 +55,7 @@ func TestWorkbookToGuardrails(t *testing.T) {
 // file first, and only a successful render is copied to the response.
 func TestWorkbookToRefusalWritesNothing(t *testing.T) {
 	app := &App{}
+	registerBuiltins(t, app)
 	var out bytes.Buffer
 	if err := app.WorkbookTo(&out, nil, [][]interface{}{{1}}); err == nil {
 		t.Fatal("expected a refusal")

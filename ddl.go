@@ -2,7 +2,6 @@ package main
 
 import (
 	"github.com/Ben-guanzhi/dbcore/ddl"
-	tableprosql "github.com/Ben-guanzhi/dbcore/sqltext"
 
 	"tablepro-go/internal/catalogmodel"
 )
@@ -53,9 +52,14 @@ func normalizeDefault(dbType, value string) string {
 	return ddl.NormalizeDefault(dbType, value)
 }
 
-// GetCreateTableTemplate renders the starter DDL for "新建表"; the dialects
-// live in the shared SQL text package so the webview and the Fyne client
-// open the editor on the same template.
-func (a *App) GetCreateTableTemplate(dbType, schema string) string {
-	return tableprosql.CreateTableTemplate(dbType, schema)
+// GetCreateTableTemplate renders the starter DDL for "新建表". The renderer is
+// the built-in DDL viewer extension; with that extension disabled the call
+// answers errExtensionDisabled.
+func (a *App) GetCreateTableTemplate(dbType, schema string) (string, error) {
+	impl, release, err := a.feature(entryDDLTemplate)
+	if err != nil {
+		return "", err
+	}
+	defer release()
+	return impl.(ddlTemplatePort).CreateTableTemplate(dbType, schema), nil
 }

@@ -11,6 +11,7 @@ import (
 // plan has to read and then write to.
 func newCompareTestApp(t *testing.T, mode string) *App {
 	t.Helper()
+	t.Setenv("TABLEPRO_HOME", t.TempDir())
 	dir := t.TempDir()
 	app := &App{
 		connections: map[string]*Connection{},
@@ -29,6 +30,7 @@ func newCompareTestApp(t *testing.T, mode string) *App {
 		_ = app.Disconnect("src")
 		_ = app.Disconnect("dst")
 	})
+	registerBuiltins(t, app)
 	return app
 }
 

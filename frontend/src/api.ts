@@ -628,6 +628,12 @@ export async function UntrustPlugin(path: string): Promise<void> {
   await post('/api/plugins/untrust', { path });
 }
 
+// ---- ADR-001 / P2: built-in extensions (enable / disable / uninstall) ----
+
+export async function ListBuiltinExtensions(): Promise<unknown> {
+  return get("/api/extensions");
+}
+
 // Writes the starter registry on first open, so the panel points at a file the
 // user can edit instead of showing a blank list with no format hint.
 export async function EnsurePluginRegistry(): Promise<{ path: string }> {

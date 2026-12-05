@@ -4,13 +4,14 @@ import (
 	"strings"
 	"testing"
 
-	"tablepro-go/internal/explainplan"
+	"github.com/Ben-guanzhi/TableProGo/extensions/explainplan"
 )
 
 // newExplainApp builds a SQLite app with a table worth planning a query over.
 func newExplainApp(t *testing.T) *App {
 	t.Helper()
 	app, _ := newTestAppWithSQLite(t, safeModeOff)
+	registerBuiltins(t, app)
 	for _, q := range []string{
 		`CREATE TABLE items(id INTEGER PRIMARY KEY, name TEXT, qty INTEGER)`,
 		`INSERT INTO items(id,name,qty) VALUES (1,'a',10),(2,'b',20),(3,'c',30)`,
@@ -43,20 +44,21 @@ func TestExplainPlanTreeSQLiteWalksTheRows(t *testing.T) {
 	if err != nil {
 		t.Fatalf("explain plan: %v", err)
 	}
-	if plan.Root == nil {
-		t.Fatalf("no tree: %+v", plan)
+	tree := plan.(explainplan.Plan)
+	if tree.Root == nil {
+		t.Fatalf("no tree: %+v", tree)
 	}
-	if plan.Format != "rows" {
-		t.Fatalf("format = %q, want rows", plan.Format)
+	if tree.Format != "rows" {
+		t.Fatalf("format = %q, want rows", tree.Format)
 	}
 	var labels []string
-	flatten(plan.Root, &labels)
+	flatten(tree.Root, &labels)
 	joined := strings.Join(labels, " | ")
 	if !strings.Contains(strings.ToUpper(joined), "SCAN") {
 		t.Fatalf("labels = %q, want a scan step", joined)
 	}
 	// The raw payload must be present so the "raw" view has something to show.
-	if plan.Raw == "" {
+	if tree.Raw == "" {
 		t.Fatal("raw payload is empty")
 	}
 }
@@ -68,6 +70,7 @@ func TestExplainPlanTreeSQLiteFlagsAFullScan(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	tree := plan.(explainplan.Plan)
 	var warns []string
 	var walk func(n *explainplan.Node)
 	walk = func(n *explainplan.Node) {
@@ -81,9 +84,9 @@ func TestExplainPlanTreeSQLiteFlagsAFullScan(t *testing.T) {
 			walk(&n.Children[i])
 		}
 	}
-	walk(plan.Root)
+	walk(tree.Root)
 	if len(warns) == 0 {
-		t.Fatalf("a full table scan should be flagged: %+v", plan.Root)
+		t.Fatalf("a full table scan should be flagged: %+v", tree.Root)
 	}
 }
 

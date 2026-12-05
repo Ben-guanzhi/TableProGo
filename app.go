@@ -36,6 +36,10 @@ type App struct {
 	// (W-C1: navop-ssh provider + navop-containers consumer over one store).
 	// workbench is the provider runner, kept as the terminal/files entry point.
 	workbenchOrch *workbenchhost.Orchestrator
+	// ext is the built-in extension runtime (manager + entrypoint registry).
+	// nil when nothing was registered: every feature route then answers
+	// errExtensionDisabled. Wired by registerBuiltins (extensions_register.go).
+	ext *extensionRuntime
 	// passcodePath is the argon2id store's location (P2-9); a field rather
 	// than a computed constant so tests point it at a temp dir.
 	passcodePath  string
@@ -54,16 +58,9 @@ type App struct {
 	// it; saveToFile folds in only what other clients added since then.
 	connObserved []ConnectionConfig
 
-	// comparePlans holds a computed schema comparison between the call that
-	// shows it and the call that applies it, so the client selects entry ids
-	// rather than handing SQL back for execution.
-	comparePlans map[string]*comparePlan
-	compareMu    sync.Mutex
-
-	// planSeq is a monotonic counter for compare-plan ids. Not time-based:
-	// back-to-back storeComparePlan calls on Windows can share a nanosecond,
-	// and the later plan would overwrite the earlier one.
-	planSeq int64
+	// Compare plans are no longer held by the App: they belong to the built-in
+	// structure compare extension, which registers them with the reclaimer
+	// through the host's Retain.
 
 	// W6: row-level sync plans, held between the analysis that shows them and
 	// the apply that runs the ticked changes. Addressed by id so the client
@@ -351,6 +348,10 @@ func newAppWithPaths(configPath, passcodePath string) *App {
 		if err := a.workbenchOrch.LaunchConsumer(p); err != nil {
 			log.Printf("workbench: launch navop-containers: %v", err)
 		}
+	}
+	// Built-in extensions come up enabled unless the user switched one off.
+	if err := a.registerBuiltins(); err != nil {
+		log.Printf("extensions: %v", err)
 	}
 	return a
 }

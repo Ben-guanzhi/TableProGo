@@ -147,6 +147,7 @@ func TestStructureEditWarnsOnUnsupportedAlter(t *testing.T) {
 // Triggers: the structure page lists them and the definition comes back.
 func TestTriggerListAndDefinition(t *testing.T) {
 	app, _ := newTestAppWithSQLite(t, safeModeOff)
+	registerBuiltins(t, app)
 	seedParts(t, app.connections["c1"])
 	if _, e := app.connections["c1"].DB.Exec(`CREATE TABLE parts_log_table (id integer)`); e != nil {
 		t.Fatalf("create audit table: %v", e)

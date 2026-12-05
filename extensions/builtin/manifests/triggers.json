@@ -1,0 +1,29 @@
+{
+  "apiVersion": "extension/v1alpha1",
+  "kind": "extension",
+  "metadata": {
+    "id": "com.bengz.ext.triggers",
+    "name": "Trigger Reader",
+    "version": "1.0.0",
+    "vendor": "bengz",
+    "license": "MIT"
+  },
+  "spec": {
+    "host": ">=0.0.0",
+    "runtime": "inproc",
+    "entrypoints": [
+      {
+        "type": "catalog-object-provider",
+        "id": "trigger-reader",
+        "impl": "inproc:github.com/Ben-guanzhi/TableProGo/extensions/triggers#New"
+      }
+    ],
+    "permissions": [
+      "net:db"
+    ],
+    "uninstall": {
+      "dataPolicy": "no-user-data",
+      "requiresNoActiveConnection": true
+    }
+  }
+}

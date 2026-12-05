@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"tablepro-go/internal/llm"
-	"tablepro-go/internal/sqlformat"
 
 	"github.com/Ben-guanzhi/TableProGo/tableproxlsx"
 	"github.com/Ben-guanzhi/dbcore"
@@ -968,11 +967,18 @@ func (a *App) routes() *http.ServeMux {
 			writeError(w, 400, err.Error())
 			return
 		}
-		// The formatter lives in an internal package, like the script splitter:
-		// one scanner, package-tested, no connection involved. An unknown
-		// preset falls back to the default rather than failing the call.
+		// The formatter is the built-in SQL format extension: a scanner with no
+		// connection involved, reached through the extension registry. An
+		// unknown preset falls back to the default rather than failing the
+		// call; a disabled extension answers with a clean error.
+		impl, release, err := a.feature(entrySQLFormat)
+		if err != nil {
+			writeError(w, 400, err.Error())
+			return
+		}
+		defer release()
 		writeJSON(w, map[string]string{
-			"sql": sqlformat.FormatWith(body.SQL, sqlformat.ParsePreset(body.Preset)),
+			"sql": impl.(sqlFormatPort).Format(body.Preset, body.SQL),
 		})
 	})
 
@@ -1249,7 +1255,11 @@ func (a *App) routes() *http.ServeMux {
 		return map[string]string{"name": name}, nil
 	})
 	post(a, mux, "/api/create-table-template", 400, func(a *App, body createTableTemplateRequest) (any, error) {
-		return map[string]string{"template": a.GetCreateTableTemplate(body.DBType, body.Schema)}, nil
+		template, err := a.GetCreateTableTemplate(body.DBType, body.Schema)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]string{"template": template}, nil
 	})
 	post(a, mux, "/api/build-changes", 400, func(a *App, set ChangeSet) (any, error) {
 		statements, err := a.PreviewChanges(set)
@@ -1265,6 +1275,7 @@ func (a *App) routes() *http.ServeMux {
 		}
 		return map[string]int64{"appliedRows": applied}, nil
 	})
+	a.registerExtensionRoutes(mux)
 
 	return mux
 }

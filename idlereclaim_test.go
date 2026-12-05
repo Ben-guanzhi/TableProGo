@@ -3,8 +3,6 @@ package main
 import (
 	"testing"
 	"time"
-
-	"github.com/Ben-guanzhi/dbcore/schemadiff"
 )
 
 // TestReclaimerSetActiveRelease tests the active/pending accounting. The
@@ -124,48 +122,5 @@ func TestReclaimerRateLimit(t *testing.T) {
 			break
 		}
 		time.Sleep(100 * time.Millisecond)
-	}
-}
-
-// TestReclaimerComparePlanLifecycle tests the integration with compare plans:
-// creating a plan registers it as active, and filling the cache evicts and
-// releases older plans.
-func TestReclaimerComparePlanLifecycle(t *testing.T) {
-	a := NewApp()
-	defer a.Shutdown(nil)
-
-	if a.reclaimer == nil {
-		t.Fatal("App does not have a reclaimer")
-	}
-
-	// Create a compare plan with enough statements to exceed the eligibility
-	// threshold (1MB). Each statement is ~512 bytes, so we need ~2100+.
-	statements := make([]schemadiff.Statement, 2200)
-
-	// Store one plan: it should be registered as active.
-	a.storeComparePlan(CompareTarget{}, "sync", "public", statements)
-
-	r := a.reclaimer
-	r.mu.Lock()
-	activeCount := len(r.active)
-	r.mu.Unlock()
-	if activeCount == 0 {
-		t.Error("reclaimer did not register the compare plan as active")
-	}
-
-	// Fill the plan cache to maxComparePlans. This should trigger evictions,
-	// which deregister the evicted plans from the reclaimer.
-	for i := 0; i < maxComparePlans; i++ {
-		a.storeComparePlan(CompareTarget{}, "sync", "public", statements)
-	}
-
-	// After filling the cache, the comparePlans map should have exactly
-	// maxComparePlans entries.
-	a.compareMu.Lock()
-	planCount := len(a.comparePlans)
-	a.compareMu.Unlock()
-	if planCount != maxComparePlans {
-		t.Errorf("comparePlans has %d entries after filling cache, want %d",
-			planCount, maxComparePlans)
 	}
 }

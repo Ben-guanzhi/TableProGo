@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { FiPackage, FiRefreshCw, FiUpload, FiDownload, FiX } from 'react-icons/fi';
 import toast from 'react-hot-toast';
+import BuiltinExtensionsSection from './BuiltinExtensionsSection';
 import { ExtensionRow, FetchExtensions, InstallExtension, SyncPull, SyncPush } from '../lib/workbench';
 
 // W-S1: the extensions page and the team-sync controls.
@@ -104,6 +105,8 @@ const ExtensionsPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         </div>
 
         <div className="p-3 space-y-3 overflow-auto">
+          <BuiltinExtensionsSection />
+
           <div className="flex items-center gap-2 text-2xs">
             <input className="flex-1 bg-canvas border border-line-strong rounded px-2 py-1.5 text-ink"
               placeholder="目录地址（Git raw / WebDAV 的 JSON，例如 https://…/catalog.json）"

@@ -7,13 +7,53 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
 
+	"github.com/Ben-guanzhi/dbcore"
 	dbcoresqlite "github.com/Ben-guanzhi/dbcore/sqlite"
 	"github.com/Ben-guanzhi/dbcore/sqltext"
+
+	"github.com/Ben-guanzhi/TableProGo/extensions/export"
+	"github.com/Ben-guanzhi/TableProGo/extensions/hostapi"
 )
+
+// driverHost is a hostapi.Host over one open driver, so a test that holds a
+// driver directly can still run the export extension the way the app does.
+type driverHost struct{ drv dbcore.SQLDriver }
+
+func (h driverHost) Connection(id string) (hostapi.Connection, error) {
+	return hostapi.Connection{ID: id, Type: "sqlite"}, nil
+}
+func (h driverHost) LiveConnection(id string) (hostapi.Connection, error) {
+	return h.Connection(id)
+}
+func (h driverHost) Driver(string, string) (hostapi.Driver, error) { return h.drv, nil }
+func (h driverHost) BeginRun(string) (context.Context, func()) {
+	return context.Background(), func() {}
+}
+func (h driverHost) Session(context.Context, string, string, hostapi.Recipe) (hostapi.ResultSet, error) {
+	return hostapi.ResultSet{}, errors.New("driverHost: no session")
+}
+func (h driverHost) Columns(_, _, schema, table string) ([]hostapi.Column, error) {
+	cols, err := h.drv.ListColumns(context.Background(), schema, table)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]hostapi.Column, 0, len(cols))
+	for _, c := range cols {
+		out = append(out, hostapi.Column{Name: c.Name, Type: c.Type})
+	}
+	return out, nil
+}
+func (driverHost) IsMySQLLike(string) bool                       { return false }
+func (driverHost) ExportMaxRows() int                            { return 0 }
+func (driverHost) RecordStatement(string, string, string, int64) {}
+func (driverHost) GuardWrite(string) (bool, string)              { return false, "" }
+func (driverHost) Retain(any, int64) func()                      { return func() {} }
+func (driverHost) Logf(string, ...any)                           {}
 
 func TestInsertExportImportRoundTrip(t *testing.T) {
 	ctx := context.Background()
@@ -59,21 +99,19 @@ func TestInsertExportImportRoundTrip(t *testing.T) {
 		})
 	}
 
-	// 2) 导出为 INSERT 脚本（生产同款调用）。
+	// 2) 导出为 INSERT 脚本（生产同款调用：经内置导出扩展）。导出扩展像保存
+	// 一样先读目标表的列定义，所以目标表要先建好。
 	columns := []string{"id", "label", "amt", "note"}
-	types := map[string]string{
-		"id": "INTEGER", "label": "TEXT", "amt": "DECIMAL(38,6)", "note": "TEXT",
+	if _, err := drv.Execute(ctx,
+		"CREATE TABLE dst (id INTEGER PRIMARY KEY, label TEXT, amt DECIMAL(38,6), note TEXT)"); err != nil {
+		t.Fatal(err)
 	}
-	script, err := insertScript("sqlite", `"dst"`, "dst", columns, types, scriptRows)
+	script, err := export.New(driverHost{drv}).InsertScript("src", "", "", "dst", columns, scriptRows)
 	if err != nil {
 		t.Fatalf("export: %v", err)
 	}
 
 	// 3) 导入：切分脚本并在目标表执行。
-	if _, err := drv.Execute(ctx,
-		"CREATE TABLE dst (id INTEGER PRIMARY KEY, label TEXT, amt DECIMAL(38,6), note TEXT)"); err != nil {
-		t.Fatal(err)
-	}
 	for i, stmt := range SplitSQLScript(script) {
 		stmt = strings.TrimSpace(stmt)
 		if stmt == "" {

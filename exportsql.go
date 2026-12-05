@@ -1,124 +1,72 @@
 package main
 
 import (
-	"fmt"
-	"strings"
-
-	"github.com/Ben-guanzhi/dbcore/sqltext"
-	"tablepro-go/internal/changes"
+	"github.com/Ben-guanzhi/TableProGo/tableproxlsx"
+	"io"
 )
 
-// insertExportMaxRows bounds what one INSERT-script export may render. The grid
-// holds at most a page - paging tops out at 5000 rows - so this is two pages of
-// headroom. The xlsx export allows ten times as many because a workbook is a
-// compressed archive and a script is plain text that grows with the row count.
-// The caps differ on purpose; each refusal names its own format.
+// insertExportMaxRows is the INSERT-script cap when the user has not set one
+// (two pages of headroom above the grid). The xlsx export allows ten times as
+// many; each refusal names its own format.
 const insertExportMaxRows = 10000
 
-// insertScript renders one INSERT per row, with every literal written the way a
-// save writes it: the column's declared type decides whether "7" is a number or
-// text, and the dialect decides the quoting. Values are matched to columns by
-// position, which is the only mapping a result that came out of this table has.
-func insertScript(
-	dbType string,
-	name string,
-	table string,
-	resultColumns []string,
-	types map[string]string,
-	rows [][]interface{},
-) (string, error) {
-	idents := make([]string, len(resultColumns))
-	numeric := make([]bool, len(resultColumns))
-	seen := make(map[string]bool, len(resultColumns))
-	for i, col := range resultColumns {
-		lower := strings.ToLower(col)
-		if seen[lower] {
-			return "", fmt.Errorf("结果里有同名列 %s，无法确定该写入哪个字段", col)
-		}
-		seen[lower] = true
-		colType, ok := types[lower]
-		if !ok {
-			return "", fmt.Errorf(
-				"结果列 %s 不是表 %s 的字段（别名或计算列还原不出 INSERT）", col, table)
-		}
-		ident, err := quoteIdent(dbType, col)
-		if err != nil {
-			return "", err
-		}
-		idents[i] = ident
-		// The numeric verdict is a property of the column, not the cell: fold
-		// the declared type once here instead of once per row per cell (a
-		// 10 000-row export otherwise folds the same five types 50 000 times).
-		numeric[i] = sqltext.TypeIsNumeric(colType)
-	}
+// Export (INSERT script, XLSX workbook, Markdown data dictionary) is the
+// built-in export extension (entrypoint exporter). The methods below keep the
+// App's historical API for the routes and the tests; each one resolves the
+// extension, holds a reference for the call and answers errExtensionDisabled
+// when the extension is switched off.
 
-	// The head is the same text in every row: it was re-joined per row before,
-	// which is one strings.Join and one throwaway statement string per row for
-	// a constant. Rendering into one grown builder instead of a slice of
-	// statements plus a final Join also drops the second full copy of the
-	// script. CLRS ch17's dynamic-table analysis: appending without a bound
-	// costs O(1) amortised but a real doubling copy per grow - paying for the
-	// size once up front is cheaper than being clever about it.
-	head := "INSERT INTO " + name + " (" + strings.Join(idents, ", ") + ") VALUES ("
-	var script strings.Builder
-	script.Grow(len(rows) * (len(head) + 32))
-	for i, row := range rows {
-		if len(row) != len(resultColumns) {
-			return "", fmt.Errorf("第 %d 行有 %d 个值，和 %d 列对不上", i+1, len(row), len(resultColumns))
-		}
-		if i > 0 {
-			script.WriteByte('\n')
-		}
-		script.WriteString(head)
-		for j, value := range row {
-			literal, err := changes.NumericColumnLiteral(dbType, numeric[j], value)
-			if err != nil {
-				return "", fmt.Errorf("第 %d 行的 %s：%w", i+1, resultColumns[j], err)
-			}
-			if j > 0 {
-				script.WriteString(", ")
-			}
-			script.WriteString(literal)
-		}
-		script.WriteString(");")
+// InsertScript turns the rows on screen into a script that recreates them.
+func (a *App) InsertScript(connID, database, schema, table string, columns []string, rows [][]interface{}) (string, error) {
+	impl, release, err := a.feature(entryExport)
+	if err != nil {
+		return "", err
 	}
-	return script.String(), nil
+	defer release()
+	return impl.(exportPort).InsertScript(connID, database, schema, table, columns, rows)
 }
 
-// InsertScript turns the rows on screen into a script that recreates them. It
-// reads the catalog for the same table a save would write to, so a result that
-// is not backed by one table is refused rather than guessed at.
-func (a *App) InsertScript(connID, database, schema, table string, columns []string, rows [][]interface{}) (string, error) {
-	maxRows := a.effectiveExportMaxRows()
-	conn, err := a.connection(connID)
+// WorkbookTo streams the rows on screen into w as an xlsx file (P1-13).
+//
+// The old path returned the whole workbook base64-encoded inside a JSON body,
+// which meant the server held it twice (the file plus its base64) and the
+// client decoded it again. Streaming keeps exactly one full-size copy, in the
+// response, and lets excelize write rows to disk as they are produced.
+func (a *App) WorkbookTo(w io.Writer, columns []tableproxlsx.Column, rows [][]interface{}) error {
+	impl, release, err := a.feature(entryExport)
 	if err != nil {
-		return "", err
+		return err
 	}
-	if table == "" {
-		return "", fmt.Errorf("当前结果没有来源表，无法生成 INSERT")
-	}
-	if len(columns) == 0 {
-		return "", fmt.Errorf("当前结果没有列，无法生成 INSERT")
-	}
-	if len(rows) == 0 {
-		return "", fmt.Errorf("当前结果为空，没有可导出的行")
-	}
-	if len(rows) > maxRows {
-		return "", fmt.Errorf("一次最多导出 %d 行（INSERT 脚本）：可在「设置」调整导出行数上限，或翻页/缩小范围", maxRows)
-	}
-	schema = defaultSchema(conn.Type, schema)
+	defer release()
+	return impl.(exportPort).WorkbookTo(w, columns, rows)
+}
 
-	name, err := tableName(conn.Type, database, schema, table)
+// xlsxMimeType is the content type an xlsx download is served with.
+const xlsxMimeType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+// dictionaryRequest is the export-dictionary request body.
+type dictionaryRequest struct {
+	ConnID   string `json:"connId"`
+	Database string `json:"database"`
+}
+
+// dictionaryResponse returns the Markdown text and the table count.
+type dictionaryResponse struct {
+	Doc    string `json:"doc"`
+	Tables int    `json:"tables"`
+}
+
+// exportDictionary renders the structure of the connection's database as a
+// Markdown data dictionary.
+func (a *App) exportDictionary(req dictionaryRequest) (any, error) {
+	impl, release, err := a.feature(entryExport)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	tableColumns, err := a.GetColumns(connID, database, schema, table)
+	defer release()
+	doc, tables, err := impl.(exportPort).Dictionary(req.ConnID, req.Database)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	types := make(map[string]string, len(tableColumns))
-	for _, col := range tableColumns {
-		types[strings.ToLower(col.Name)] = col.Type
-	}
-	return insertScript(conn.Type, name, table, columns, types, rows)
+	return dictionaryResponse{Doc: doc, Tables: tables}, nil
 }

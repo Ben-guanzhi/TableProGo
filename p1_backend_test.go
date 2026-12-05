@@ -10,6 +10,7 @@ import (
 // value takes effect, and the refusal says so.
 func TestExportMaxRowsSetting(t *testing.T) {
 	app, _ := newTestAppWithSQLite(t, safeModeOff)
+	registerBuiltins(t, app)
 	seedParts(t, app.connections["c1"])
 
 	// Default: two rows sail through.
@@ -30,6 +31,7 @@ func TestExportMaxRowsSetting(t *testing.T) {
 // Grid edits land in the history as the statements the user reviewed.
 func TestApplyChangesRecordsHistory(t *testing.T) {
 	app, _ := newTestAppWithSQLite(t, safeModeOff)
+	registerBuiltins(t, app)
 	seedParts(t, app.connections["c1"])
 
 	set := partsSet(app.connections["c1"],

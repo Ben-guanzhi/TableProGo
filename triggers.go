@@ -1,15 +1,12 @@
 package main
 
-// 表触发器：列表进结构页，定义点开即看。方言配方在内核
-// sqltext.TriggersQuery/TriggerDefinitionQuery，这里只做接线：归一 schema、
-// 执行、映射行。读失败不拖垮结构页——记日志返回空列表。
+// 表触发器：列表进结构页，定义点开即看。读取面是内置扩展（触发器读取，
+// entrypoint trigger-reader），方言配方在内核 sqltext。宿主这里只剩两件事：
+// 结构页归一 schema 的辅助函数（函数/过程、枚举也用它），以及对扩展的委托。
+// 扩展被禁用时列表为空、定义接口报 errExtensionDisabled——结构页本身不受影响。
 
 import (
 	"fmt"
-	"log"
-
-	"github.com/Ben-guanzhi/dbcore"
-	tableprosql "github.com/Ben-guanzhi/dbcore/sqltext"
 
 	"tablepro-go/internal/catalogmodel"
 )
@@ -26,48 +23,6 @@ func resolveObjectSchema(conn *Connection, database, schema string) string {
 	return defaultSchema(conn.Type, schema)
 }
 
-func (a *App) tableTriggers(conn *Connection, database, schema, table string) []catalogmodel.TriggerInfo {
-	query, args, err := tableprosql.TriggersQuery(conn.Type, resolveObjectSchema(conn, database, schema), table)
-	if err != nil {
-		log.Printf("triggers: %v", err)
-		return nil
-	}
-	ctx, done := a.beginRun(conn.ID)
-	defer done()
-	drv, err := a.sqlDriver(conn, database)
-	if err != nil {
-		log.Printf("triggers: %v", err)
-		return nil
-	}
-	bound := make([]dbcore.Value, 0, len(args))
-	for _, arg := range args {
-		bound = append(bound, dbcore.ValueOf(arg))
-	}
-	res, err := drv.Execute(ctx, query, bound...)
-	if err != nil {
-		log.Printf("triggers: %v", err)
-		return nil
-	}
-	out := make([]catalogmodel.TriggerInfo, 0, len(res.Rows))
-	for _, row := range res.Rows {
-		t := catalogmodel.TriggerInfo{}
-		if len(row) > 0 {
-			t.Name = cellString(row[0])
-		}
-		if len(row) > 1 {
-			t.Timing = cellString(row[1])
-		}
-		if len(row) > 2 {
-			t.Event = cellString(row[2])
-		}
-		if len(row) > 3 {
-			t.Enabled = cellString(row[3])
-		}
-		out = append(out, t)
-	}
-	return out
-}
-
 // cellString flattens a driver cell into text (nil → empty).
 func cellString(v interface{}) string {
 	switch x := v.(type) {
@@ -82,35 +37,28 @@ func cellString(v interface{}) string {
 	}
 }
 
+// tableTriggers lists a table's triggers for the structure page. A missing or
+// disabled extension yields an empty list, as a failed read always did.
+func (a *App) tableTriggers(conn *Connection, database, schema, table string) []catalogmodel.TriggerInfo {
+	impl, release, err := a.feature(entryTriggerRead)
+	if err != nil {
+		return nil
+	}
+	defer release()
+	return impl.(triggerReaderPort).TableTriggers(conn.ID, database, schema, table)
+}
+
 // GetTriggerDefinition returns one trigger's definition text.
 func (a *App) GetTriggerDefinition(connID, database, schema, trigger string) (string, error) {
-	conn, err := a.connection(connID)
+	// The extension is resolved first: a disabled feature says so even when the
+	// connection is also gone, because enabling it is the fix the user can act on.
+	impl, release, err := a.feature(entryTriggerRead)
 	if err != nil {
 		return "", err
 	}
-	if conn.Type == "redis" {
-		return "", fmt.Errorf("Redis 没有触发器")
-	}
-	query, args, err := tableprosql.TriggerDefinitionQuery(conn.Type, resolveObjectSchema(conn, database, schema), trigger)
-	if err != nil {
+	defer release()
+	if _, err := a.connection(connID); err != nil {
 		return "", err
 	}
-	ctx, done := a.beginRun(connID)
-	defer done()
-	drv, err := a.sqlDriver(conn, database)
-	if err != nil {
-		return "", err
-	}
-	bound := make([]dbcore.Value, 0, len(args))
-	for _, arg := range args {
-		bound = append(bound, dbcore.ValueOf(arg))
-	}
-	res, err := drv.Execute(ctx, query, bound...)
-	if err != nil {
-		return "", err
-	}
-	if len(res.Rows) == 0 || len(res.Rows[0]) == 0 {
-		return "", fmt.Errorf("触发器 %s 不存在或已被删除", trigger)
-	}
-	return cellString(res.Rows[0][0]), nil
+	return impl.(triggerReaderPort).Definition(connID, database, schema, trigger)
 }

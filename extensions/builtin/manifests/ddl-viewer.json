@@ -1,0 +1,26 @@
+{
+  "apiVersion": "extension/v1alpha1",
+  "kind": "extension",
+  "metadata": {
+    "id": "com.bengz.ext.ddl-viewer",
+    "name": "DDL Viewer",
+    "version": "1.0.0",
+    "vendor": "bengz",
+    "license": "MIT"
+  },
+  "spec": {
+    "host": ">=0.0.0",
+    "runtime": "inproc",
+    "entrypoints": [
+      {
+        "type": "catalog-object-provider",
+        "id": "ddl-template",
+        "impl": "inproc:github.com/Ben-guanzhi/TableProGo/extensions/ddltemplate#New"
+      }
+    ],
+    "uninstall": {
+      "dataPolicy": "no-user-data",
+      "requiresNoActiveConnection": false
+    }
+  }
+}

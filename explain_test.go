@@ -10,6 +10,7 @@ import (
 // connection holding two rows that a plan must not touch.
 func explainFixture(t *testing.T) *App {
 	t.Helper()
+	t.Setenv("TABLEPRO_HOME", t.TempDir())
 	path := filepath.Join(t.TempDir(), "explain.db")
 	app := &App{
 		connections:      map[string]*Connection{},
@@ -28,6 +29,7 @@ func explainFixture(t *testing.T) *App {
 			t.Fatalf("setup %q: %s", q, r.Error)
 		}
 	}
+	registerBuiltins(t, app)
 	return app
 }
 

@@ -55,14 +55,18 @@ require (
 	modernc.org/sqlite v1.53.0 // indirect
 )
 
-// tableproxlsx lives inside this repo, so it is pinned to the working tree
-// rather than to a tag. Both this module and tableproxlsx consume the shared
-// dialect layer from the sibling dbcore module (dbcore/sqltext).
+// All modules of this workspace are consumed through versioned requires; there
+// is no local replace (AGENTS.md rule 1). tableproxlsx is tagged from this repo
+// (tableproxlsx/vX.Y.Z) before a release that depends on a change in it.
 require github.com/Ben-guanzhi/dbcore v0.18.4
 
-// host-sdk v0.1.0: L2 platform services, consumed via versioned require
+// host-sdk: L2 platform services, consumed via versioned require; v1.1.0 adds
+// the extension runtime (ADR-001 / P2)
 // (no local replace — go.work is local-only and never seen by CI).
-require github.com/Ben-guanzhi/host-sdk v0.2.1
+require github.com/Ben-guanzhi/host-sdk v1.1.0
+
+// Built-in extensions (ADR-001 / P2): separate module, versioned require.
+require github.com/Ben-guanzhi/TableProGo/extensions v0.1.0
 
 require (
 	github.com/Ben-guanzhi/TableProGo/tableproxlsx v0.1.0
@@ -73,4 +77,3 @@ require (
 	golang.org/x/text v0.44.0
 )
 
-replace github.com/Ben-guanzhi/TableProGo/tableproxlsx => ./tableproxlsx
