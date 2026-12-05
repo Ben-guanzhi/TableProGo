@@ -16,6 +16,7 @@ import (
 	"sort"
 
 	"github.com/Ben-guanzhi/host-sdk/extension"
+	"github.com/Ben-guanzhi/workspace-spec/gen/go/spec"
 
 	"github.com/Ben-guanzhi/TableProGo/extensions/ddltemplate"
 	"github.com/Ben-guanzhi/TableProGo/extensions/explain"
@@ -73,18 +74,25 @@ func Manifest(id string) (json.RawMessage, error) {
 	return json.RawMessage(data), nil
 }
 
-// specView reads the two manifest fields registration needs straight from the
-// manifest file, so the file stays the single source.
-type specView struct {
-	Spec struct {
-		Permissions []string `json:"permissions"`
-		Uninstall   struct {
-			RequiresNoActiveConnection bool `json:"requiresNoActiveConnection"`
-		} `json:"uninstall"`
-	} `json:"spec"`
-	Metadata struct {
-		Version string `json:"version"`
-	} `json:"metadata"`
+// readManifest loads and validates one embedded manifest through the contract
+// loader, so a manifest file that drifts from the workspace-spec schema (or
+// from the definition table) fails at registration instead of at use.
+func readManifest(def Definition) (*spec.ExtensionManifest, error) {
+	raw, err := Manifest(def.ID)
+	if err != nil {
+		return nil, err
+	}
+	m, err := extension.LoadManifest(raw)
+	if err != nil {
+		return nil, fmt.Errorf("builtin %s: %w", def.ID, err)
+	}
+	if m.Metadata.Id != def.ID {
+		return nil, fmt.Errorf("builtin %s: manifest id is %s", def.ID, m.Metadata.Id)
+	}
+	if len(m.Spec.Entrypoints) != 1 || m.Spec.Entrypoints[0].Id != def.EntrypointID || spec.EntrypointType_wire_name[m.Spec.Entrypoints[0].Type] != string(def.Kind) {
+		return nil, fmt.Errorf("builtin %s: manifest entrypoints %v do not match definition (%s, %s)", def.ID, m.Spec.Entrypoints, def.EntrypointID, def.Kind)
+	}
+	return m, nil
 }
 
 // Registry owns the extension manager and the entrypoint registry of one host.
@@ -113,14 +121,18 @@ func NewRegistry(ctx context.Context, store extension.Store, host hostapi.Host, 
 		if err != nil {
 			return nil, err
 		}
-		var view specView
-		if err := json.Unmarshal(manifest, &view); err != nil {
-			return nil, fmt.Errorf("builtin %s: %w", def.ID, err)
+		m, err := readManifest(def)
+		if err != nil {
+			return nil, err
+		}
+		permissions := make([]string, 0, len(m.Spec.Permissions))
+		for _, p := range m.Spec.Permissions {
+			permissions = append(permissions, spec.Permission_wire_name[p])
 		}
 		if _, err := r.manager.Install(ctx, extension.InstallOptions{
-			ID: def.ID, Version: view.Metadata.Version, Runtime: "inproc",
-			Permissions: view.Spec.Permissions, Manifest: manifest,
-			RequiresNoActiveConnection: view.Spec.Uninstall.RequiresNoActiveConnection,
+			ID: def.ID, Version: m.Metadata.Version, Runtime: spec.ExtensionRuntime_wire_name[m.Spec.Runtime],
+			Permissions: permissions, Manifest: manifest,
+			RequiresNoActiveConnection: m.Spec.Uninstall.RequiresNoActiveConnection,
 		}); err != nil {
 			return nil, fmt.Errorf("install builtin %s: %w", def.ID, err)
 		}
