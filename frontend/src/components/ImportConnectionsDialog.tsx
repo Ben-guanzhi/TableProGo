@@ -8,6 +8,8 @@ interface ImportConnectionsDialogProps {
   onClose: () => void;
   // Called after a successful apply so the sidebar can reload its list.
   onImported?: () => void;
+  // Opens the db-dev (Tabula) migration dialog in this one's place.
+  onMigrateFromTabula?: () => void;
 }
 
 // W12: 从别的客户端导入连接.
@@ -16,7 +18,11 @@ interface ImportConnectionsDialogProps {
 // transfer and sync dialogs use, and it exists here for the same reason — the
 // user should see exactly which connections are about to appear, which rows were
 // skipped, and that no password comes along, BEFORE the list changes.
-const ImportConnectionsDialog: React.FC<ImportConnectionsDialogProps> = ({ onClose, onImported }) => {
+const ImportConnectionsDialog: React.FC<ImportConnectionsDialogProps> = ({
+  onClose,
+  onImported,
+  onMigrateFromTabula,
+}) => {
   const panelRef = useRef<HTMLDivElement>(null);
   useDialog(panelRef, onClose);
 
@@ -97,6 +103,16 @@ const ImportConnectionsDialog: React.FC<ImportConnectionsDialogProps> = ({ onClo
             <br />
             <span className="text-warning">口令不会被导入</span>：首次连接时填写一次。
           </p>
+          {onMigrateFromTabula && (
+            <p className="text-2xs">
+              <button
+                className="text-accent hover:underline"
+                onClick={onMigrateFromTabula}
+              >
+                从 db-dev（Tabula）迁移连接和收藏…
+              </button>
+            </p>
+          )}
 
           <div className="grid grid-cols-4 gap-3">
             <div className="col-span-3">

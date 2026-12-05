@@ -120,6 +120,13 @@ type ConnectionConfig struct {
 	Password string `json:"password"`
 	Database string `json:"database"`
 	SSLMode  string `json:"sslMode"`
+	// RootCA / ClientCert / ClientKey are PEM file paths for TLS. They ride on
+	// dbcore.ConnSpec, which already turns them into sslrootcert/sslcert/sslkey
+	// (PostgreSQL) or a registered per-connection tls.Config (MySQL). Empty
+	// means "not used"; optional so old connection files load unchanged.
+	RootCA     string `json:"rootCA,omitempty"`
+	ClientCert string `json:"clientCert,omitempty"`
+	ClientKey  string `json:"clientKey,omitempty"`
 	// IsolationLevel optionally sets the transaction isolation level for this
 	// connection's transactions (read_uncommitted/read_committed/
 	// repeatable_read/serializable/""). Empty means the engine's default.
@@ -751,6 +758,11 @@ func connSpecAt(config ConnectionConfig, host string, port int) dbcore.ConnSpec 
 		Database: config.Database, // MySQL database / PG db / MSSQL db / Oracle service
 		File:     config.Database, // SQLite: Database holds the file path
 		SSLMode:  config.SSLMode,
+		// Certificate paths: PostgreSQL puts them in the DSN as sslcert/sslkey/
+		// sslrootcert, MySQL registers a tls.Config per connection (dbcore).
+		ClientCert: config.ClientCert,
+		ClientKey:  config.ClientKey,
+		RootCert:   config.RootCA,
 	}
 }
 

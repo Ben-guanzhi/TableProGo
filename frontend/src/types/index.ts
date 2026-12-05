@@ -30,6 +30,11 @@ export interface Connection {
   password?: string;
   database: string;
   sslMode: string;
+  // PEM file paths for TLS. dbcore turns them into sslrootcert/sslcert/sslkey
+  // (PostgreSQL) or a per-connection tls.Config (MySQL). Empty = not used.
+  rootCA?: string;
+  clientCert?: string;
+  clientKey?: string;
   // Sidebar section label; empty = ungrouped section.
   group?: string;
   // Connection colour tag (TablePlus 惯例): preset key, "" = none. Rendered
@@ -81,6 +86,11 @@ export interface ConnectionConfig {
   password: string;
   database: string;
   sslMode: string;
+  // PEM file paths for TLS. dbcore turns them into sslrootcert/sslcert/sslkey
+  // (PostgreSQL) or a per-connection tls.Config (MySQL). Empty = not used.
+  rootCA?: string;
+  clientCert?: string;
+  clientKey?: string;
   // Sidebar section label; empty = ungrouped section.
   group?: string;
   // Connection colour tag preset key; "" = none (see CONN_COLORS).

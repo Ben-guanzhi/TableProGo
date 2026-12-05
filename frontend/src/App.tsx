@@ -32,6 +32,7 @@ import RowSyncDialog from './components/RowSyncDialog';
 import PluginPanel from './components/PluginPanel';
 import ExplainPlanView from './components/ExplainPlanView';
 import ImportConnectionsDialog from './components/ImportConnectionsDialog';
+import TabulaMigrationDialog from './components/TabulaMigrationDialog';
 import ObjectHealthDialog from './components/ObjectHealthDialog';
 import SessionsDialog from './components/SessionsDialog';
 import GenerateDataDialog from './components/GenerateDataDialog';
@@ -264,6 +265,7 @@ function App() {
   const [resultSetIndex, setResultSetIndex] = useState(0);
   // W12: importing connections from another client.
   const [showImportConns, setShowImportConns] = useState(false);
+  const [showTabulaMigration, setShowTabulaMigration] = useState(false);
   // W9: the Oracle invalid-object panel.
   const [showObjectHealth, setShowObjectHealth] = useState(false);
   const [showSessions, setShowSessions] = useState(false);
@@ -2574,6 +2576,17 @@ useEffect(() => {
       {showImportConns && (
         <ImportConnectionsDialog
           onClose={() => setShowImportConns(false)}
+          onImported={() => void loadConnections()}
+          onMigrateFromTabula={() => {
+            setShowImportConns(false);
+            setShowTabulaMigration(true);
+          }}
+        />
+      )}
+
+      {showTabulaMigration && (
+        <TabulaMigrationDialog
+          onClose={() => setShowTabulaMigration(false)}
           onImported={() => void loadConnections()}
         />
       )}

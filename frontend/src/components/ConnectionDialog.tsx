@@ -140,6 +140,9 @@ const ConnectionDialog: React.FC<ConnectionDialogProps> = ({ initialConfig, onAd
         password: initialConfig.password ?? '',
         database: initialConfig.database,
         sslMode: initialConfig.sslMode || 'false',
+        rootCA: initialConfig.rootCA ?? '',
+        clientCert: initialConfig.clientCert ?? '',
+        clientKey: initialConfig.clientKey ?? '',
         group: initialConfig.group,
         options: initialConfig.options || {},
         ssh: initialConfig.ssh ? { ...emptySSH, ...initialConfig.ssh } : { ...emptySSH },
@@ -454,63 +457,62 @@ const ConnectionDialog: React.FC<ConnectionDialogProps> = ({ initialConfig, onAd
                 ) : (
                   <>
                     <option value="false">禁用</option>
-                    <option value="true">启用</option>
-                    <option value="require">要求</option>
+                    <option value="true">启用（不校验证书）</option>
+                    <option value="require">要求（不校验证书）</option>
+                    <option value="verify-ca">校验 CA</option>
+                    <option value="verify-full">校验 CA 与主机名</option>
                   </>
                 )}
               </select>
             </div>
           )}
 
-          {config.type !== 'sqlite' && config.type !== 'redis' && (
-            <div>
-              <label htmlFor="conn-isolation" className="block text-sm text-secondary mb-1">
-                事务隔离级别
-              </label>
-              <select
-                id="conn-isolation"
-                className="w-full px-3 py-2 bg-raised rounded border border-line-strong focus:border-accent focus:outline-none"
-                value={config.isolationLevel ?? ''}
-                onChange={(e) => setConfig({ ...config, isolationLevel: e.target.value })}
-              >
-                <option value="">引擎默认</option>
-                <option value="read_uncommitted">READ UNCOMMITTED</option>
-                <option value="read_committed">READ COMMITTED</option>
-                <option value="repeatable_read">REPEATABLE READ</option>
-                <option value="serializable">SERIALIZABLE</option>
-              </select>
-              <p className="mt-1 text-xs text-secondary">
-                作用于本连接开启的每个事务；留空跟随引擎默认（MySQL REPEATABLE READ、其余 READ COMMITTED）。
+          {config.type !== 'sqlite' && config.type !== 'redis' && config.type !== 'sqlserver' && (
+            <div className="space-y-2">
+              <p className="text-sm text-secondary">
+                证书（可选）：校验 CA / 校验 CA 与主机名需要 CA 证书；客户端证书与私钥用于双向 TLS。
               </p>
+              <div>
+                <label htmlFor="conn-root-ca" className="block text-sm text-secondary mb-1">
+                  CA 证书（PEM 文件路径）
+                </label>
+                <input
+                  id="conn-root-ca"
+                  type="text"
+                  placeholder="/etc/ssl/certs/ca.pem"
+                  value={config.rootCA ?? ''}
+                  onChange={(e) => setConfig({ ...config, rootCA: e.target.value })}
+                  className="w-full px-3 py-2 bg-raised rounded border border-line-strong focus:border-accent focus:outline-none font-mono text-sm"
+                />
+              </div>
+              <div>
+                <label htmlFor="conn-client-cert" className="block text-sm text-secondary mb-1">
+                  客户端证书（PEM 文件路径）
+                </label>
+                <input
+                  id="conn-client-cert"
+                  type="text"
+                  placeholder="/etc/ssl/certs/client.pem"
+                  value={config.clientCert ?? ''}
+                  onChange={(e) => setConfig({ ...config, clientCert: e.target.value })}
+                  className="w-full px-3 py-2 bg-raised rounded border border-line-strong focus:border-accent focus:outline-none font-mono text-sm"
+                />
+              </div>
+              <div>
+                <label htmlFor="conn-client-key" className="block text-sm text-secondary mb-1">
+                  客户端私钥（PEM 文件路径）
+                </label>
+                <input
+                  id="conn-client-key"
+                  type="text"
+                  placeholder="/etc/ssl/certs/client.key"
+                  value={config.clientKey ?? ''}
+                  onChange={(e) => setConfig({ ...config, clientKey: e.target.value })}
+                  className="w-full px-3 py-2 bg-raised rounded border border-line-strong focus:border-accent focus:outline-none font-mono text-sm"
+                />
+              </div>
             </div>
           )}
-
-          <div>
-            <label htmlFor="conn-color" className="block text-sm text-secondary mb-1">
-              连接颜色
-            </label>
-            <div id="conn-color" role="radiogroup" aria-label="连接颜色" className="flex items-center gap-2 flex-wrap">
-              {CONN_COLORS.map(c => (
-                <button
-                  key={c.key || 'none'}
-                  type="button"
-                  role="radio"
-                  aria-checked={(config.color ?? '') === c.key}
-                  title={c.label}
-                  onClick={() => setConfig({ ...config, color: c.key })}
-                  className={`w-6 h-6 rounded-full border-2 flex items-center justify-center ${
-                    (config.color ?? '') === c.key ? 'border-ink' : 'border-transparent'
-                  }`}
-                  style={{ background: c.hex || 'transparent' }}
-                >
-                  {!c.hex && <span className="text-2xs text-secondary">无</span>}
-                </button>
-              ))}
-            </div>
-            <p className="mt-1 text-xs text-secondary">
-              侧栏里该连接名旁显示色点（红=生产、橙=预发……）——写语句前先看见「连的是哪台」。
-            </p>
-          </div>
 
           {config.type !== 'sqlite' && (
             <div className="border-t border-line pt-4 space-y-3">

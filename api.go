@@ -661,6 +661,14 @@ func (a *App) routes() *http.ServeMux {
 	post(a, mux, "/api/connections/import", 400, func(a *App, body ConnImportRequest) (any, error) {
 		return a.ImportConnections(body)
 	})
+	// P3 (T3.4): migrating from db-dev. Status only reads the old profile's
+	// directory listing; the migration itself previews unless Apply is set.
+	post(a, mux, "/api/connections/tabula-migration/status", 400, func(a *App, _ struct{}) (any, error) {
+		return a.TabulaMigrationStatus(), nil
+	})
+	post(a, mux, "/api/connections/tabula-migration", 400, func(a *App, body TabulaMigrationRequest) (any, error) {
+		return a.MigrateFromTabula(body)
+	})
 	// W13: write the agent skill file so a shell agent discovers how to drive this
 	// binary. A generated artifact, overwritten on purpose: a stale copy would
 	// describe flags that no longer exist.
