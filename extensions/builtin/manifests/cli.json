@@ -1,0 +1,31 @@
+{
+  "apiVersion": "extension/v1alpha1",
+  "kind": "extension",
+  "metadata": {
+    "id": "com.bengz.ext.cli",
+    "name": "Command Line",
+    "version": "1.0.0",
+    "vendor": "bengz",
+    "license": "MIT",
+    "description": "The saved-connection list, a read query and a table dump, answerable without a window."
+  },
+  "spec": {
+    "host": ">=0.0.0",
+    "runtime": "inproc",
+    "entrypoints": [
+      {
+        "type": "sql-action",
+        "id": "cli",
+        "impl": "inproc:github.com/Ben-guanzhi/TableProGo/extensions/cli#New"
+      }
+    ],
+    "permissions": [
+      "net:db",
+      "fs:read-config"
+    ],
+    "uninstall": {
+      "dataPolicy": "no-user-data",
+      "requiresNoActiveConnection": true
+    }
+  }
+}

@@ -37,11 +37,20 @@ const usage = `TablePro Go
   --serve            服务器模式：不打开窗口，用浏览器访问（默认只读，需登录）
   --listen=<addr>    服务器模式的监听地址（默认 127.0.0.1:8765）
   --serve-writes     服务器模式允许写接口（默认只放行只读白名单）
+  --list             命令行：列出已保存的连接（id、名称、类型）后退出
+  --sql=<语句>       命令行：在 --conn 的连接上执行一条只读查询后退出
+  --table=<表>       命令行：导出 --conn 上的一张表后退出（与 --sql 二选一）
+  --conn=<id>        命令行：目标连接 id（--sql/--table 必需）
+  --database=<名>    命令行：目标数据库（可选）
+  --schema=<名>      命令行：目标 schema（--table 可选，缺省用引擎默认）
+  --limit=<n>        命令行：行数上限（默认 200，最大 10000）
+  --format=<格式>    命令行：table|json|csv（默认 table）
   --version          打印版本与构建信息后退出（报告问题时会用到）
   --help, -h          显示本帮助
 
 作业配方只看已保存的连接 ID，不读取任何口令；凭据仍只在连接存储里。
 --mcp 的多种拼写（--mcp=true/--mcp=1/-mcp=...）由 flag 包原生处理。
+命令行三选一（--list/--sql/--table），语句一律走只读通道，改数据仍归交互界面。
 `
 
 // cliOptions is what one startup command line resolves to.
@@ -56,6 +65,15 @@ type cliOptions struct {
 	serve       bool
 	listen      string
 	serveWrites bool
+	// The command-line form of the cli built-in extension (cli_tool.go).
+	cliList     bool
+	cliSQL      string
+	cliTable    string
+	cliConn     string
+	cliDatabase string
+	cliSchema   string
+	cliLimit    int
+	cliFormat   string
 }
 
 // parseFlags resolves the command line with the flag package. -h prints the
@@ -89,6 +107,15 @@ func parseFlags() (cliOptions, error) {
 	fs.BoolVar(&serve, "serve", false, "")
 	fs.StringVar(&listen, "listen", "", "")
 	fs.BoolVar(&serveWrites, "serve-writes", false, "")
+	// The command-line form: one action, one answer, no window.
+	fs.BoolVar(&opts.cliList, "list", false, "")
+	fs.StringVar(&opts.cliSQL, "sql", "", "")
+	fs.StringVar(&opts.cliTable, "table", "", "")
+	fs.StringVar(&opts.cliConn, "conn", "", "")
+	fs.StringVar(&opts.cliDatabase, "database", "", "")
+	fs.StringVar(&opts.cliSchema, "schema", "", "")
+	fs.IntVar(&opts.cliLimit, "limit", 0, "")
+	fs.StringVar(&opts.cliFormat, "format", "", "")
 	err := fs.Parse(os.Args[1:])
 	if err == flag.ErrHelp {
 		os.Exit(0)
@@ -189,6 +216,22 @@ func main() {
 		fmt.Println(string(out))
 		svc.DisconnectAll()
 		os.Exit(jobExitCode(res))
+	}
+
+	// The command-line form of the cli extension: one answer on stdout, then
+	// exit. It never opens a window, so it is resolved before the GUI app and
+	// before the API listener exists.
+	if opts.cliActive() {
+		req, err := parseCLIRequest(opts)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "cli: %v\n", err)
+			fmt.Print(usage)
+			os.Exit(2)
+		}
+		svc := newAppWithPaths(opts.configPath, opts.passcodePath)
+		code := runCLITool(svc, req)
+		svc.DisconnectAll()
+		os.Exit(code)
 	}
 
 	svc := newAppWithPaths(opts.configPath, opts.passcodePath)
