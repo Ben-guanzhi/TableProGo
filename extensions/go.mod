@@ -5,8 +5,9 @@ go 1.26.0
 require (
 	github.com/Ben-guanzhi/TableProGo/tableproxlsx v0.1.3
 	github.com/Ben-guanzhi/dbcore v0.18.4
-	github.com/Ben-guanzhi/host-sdk v1.2.0
-	github.com/Ben-guanzhi/workspace-spec/gen/go/spec v0.9.0
+	github.com/Ben-guanzhi/host-sdk v1.3.0
+	github.com/Ben-guanzhi/workspace-spec/gen/go/spec v0.10.0
+	golang.org/x/crypto v0.59.0
 )
 
 require (
@@ -22,7 +23,6 @@ require (
 	github.com/xuri/efp v0.0.1 // indirect
 	github.com/xuri/excelize/v2 v2.11.0 // indirect
 	github.com/xuri/nfp v0.0.2-0.20250530014748-2ddeb826f9a9 // indirect
-	golang.org/x/crypto v0.59.0 // indirect
 	golang.org/x/net v0.62.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
