@@ -60,7 +60,7 @@ require (
 // All modules of this workspace are consumed through versioned requires; there
 // is no local replace (AGENTS.md rule 1). tableproxlsx is tagged from this repo
 // (tableproxlsx/vX.Y.Z) before a release that depends on a change in it.
-require github.com/Ben-guanzhi/dbcore v0.18.4
+require github.com/Ben-guanzhi/dbcore v0.20.2
 
 // host-sdk: L2 platform services, consumed via versioned require; v1.1.0 adds
 // the extension runtime (ADR-001 / P2)
