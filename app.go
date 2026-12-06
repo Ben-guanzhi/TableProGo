@@ -153,6 +153,10 @@ type AppSettings struct {
 	ShowColumnComments bool `json:"showColumnComments"`
 	// ResultLimit caps how many rows a SELECT returns; 0 means no cap.
 	ResultLimit int `json:"resultLimit"`
+	// EnforceReadOnly runs reads inside a transaction the server refuses
+	// writes in (the read-only extension), on engines that have one. Off by
+	// default: on an engine without such a transaction it blocks every read.
+	EnforceReadOnly bool `json:"enforceReadOnly"`
 	// Theme is "system", "light" or "dark"; the front end resolves "system"
 	// against the OS setting, so the backend only stores the choice.
 	Theme string `json:"theme"`

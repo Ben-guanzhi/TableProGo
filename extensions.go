@@ -311,3 +311,11 @@ const (
 	entryAdminPolicy = "admin-policy"
 	entryLicense     = "license"
 )
+
+// Port for enforced read-only (P3): one read, run inside a transaction the
+// server refuses writes in.
+type enforcedReadPort interface {
+	Run(ctx context.Context, action string, args map[string]any) (extension.Chunk, error)
+}
+
+const entryReadOnly = "read-only"

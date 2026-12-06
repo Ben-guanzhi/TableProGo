@@ -1,0 +1,30 @@
+{
+  "apiVersion": "extension/v1alpha1",
+  "kind": "extension",
+  "metadata": {
+    "id": "com.bengz.ext.read-only",
+    "name": "Enforced Read-Only",
+    "version": "1.0.0",
+    "vendor": "bengz",
+    "license": "MIT",
+    "description": "Runs reads inside a transaction the server itself refuses writes in."
+  },
+  "spec": {
+    "host": ">=0.0.0",
+    "runtime": "inproc",
+    "entrypoints": [
+      {
+        "type": "sql-action",
+        "id": "read-only",
+        "impl": "inproc:github.com/Ben-guanzhi/TableProGo/extensions/readonly#New"
+      }
+    ],
+    "permissions": [
+      "net:db"
+    ],
+    "uninstall": {
+      "dataPolicy": "no-user-data",
+      "requiresNoActiveConnection": true
+    }
+  }
+}

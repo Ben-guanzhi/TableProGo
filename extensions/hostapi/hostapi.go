@@ -15,6 +15,7 @@ package hostapi
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/Ben-guanzhi/dbcore"
@@ -256,4 +257,16 @@ type PolicyDecision struct {
 type PolicyEnforcer interface {
 	Policies() []string
 	Check(ctx context.Context, p Policy) (PolicyDecision, bool)
+}
+
+// ServerEnforcesReadOnly reports whether an engine's server refuses a write
+// inside a read-only transaction. SQLite accepts the flag and ignores it, and
+// SQL Server has no such transaction, so both are false: a guard that can be
+// walked through is worse than none.
+func ServerEnforcesReadOnly(engineType string) bool {
+	switch strings.ToLower(strings.TrimSpace(engineType)) {
+	case "mysql", "mariadb", "postgresql":
+		return true
+	}
+	return false
 }

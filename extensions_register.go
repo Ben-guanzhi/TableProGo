@@ -503,7 +503,7 @@ func (h extensionHost) QueryReadOnly(ctx context.Context, connID, database, stmt
 	if err != nil {
 		return hostapi.ResultSet{}, err
 	}
-	if pluginConnection(conn) || !serverEnforcesReadOnly(conn.Type) {
+	if pluginConnection(conn) || !hostapi.ServerEnforcesReadOnly(conn.Type) {
 		return hostapi.ResultSet{}, fmt.Errorf("%w: %s", hostapi.ErrNotEnforced, conn.Type)
 	}
 	db, err := h.app.queryPool(conn, database)
@@ -526,18 +526,6 @@ func (h extensionHost) QueryReadOnly(ctx context.Context, connID, database, stmt
 		return hostapi.ResultSet{}, errors.New(result.Error)
 	}
 	return hostapi.ResultSet{Columns: columnNames(result.Columns), Rows: result.Rows}, nil
-}
-
-// serverEnforcesReadOnly names the engines whose server refuses a write
-// inside a read-only transaction. SQLite accepts the flag and ignores it, and
-// SQL Server has no such transaction, so both are excluded: a guard that can
-// be walked through is worse than none.
-func serverEnforcesReadOnly(engineType string) bool {
-	switch strings.ToLower(strings.TrimSpace(engineType)) {
-	case "mysql", "postgresql", "mariadb":
-		return true
-	}
-	return false
 }
 
 // effectiveSettings are the settings a policy may tighten.

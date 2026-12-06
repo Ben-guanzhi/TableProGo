@@ -26,6 +26,7 @@ import (
 	"github.com/Ben-guanzhi/TableProGo/extensions/hostapi"
 	"github.com/Ben-guanzhi/TableProGo/extensions/license"
 	"github.com/Ben-guanzhi/TableProGo/extensions/mcpaccess"
+	"github.com/Ben-guanzhi/TableProGo/extensions/readonly"
 	"github.com/Ben-guanzhi/TableProGo/extensions/redactlog"
 	"github.com/Ben-guanzhi/TableProGo/extensions/schemacompare"
 	"github.com/Ben-guanzhi/TableProGo/extensions/servermetrics"
@@ -66,6 +67,7 @@ var All = []Definition{
 	{ID: mcpaccess.ID, Kind: extension.KindPolicyEnforcer, EntrypointID: mcpaccess.EntrypointID, Build: func(h hostapi.Host) any { return mcpaccess.New(h) }},
 	{ID: redactlog.ID, Kind: extension.KindLogSink, EntrypointID: redactlog.EntrypointID, Build: func(h hostapi.Host) any { return redactlog.New(h) },
 		OnEnable: func(impl any) { impl.(*redactlog.Logger).Start() }, OnDisable: func(impl any) { impl.(*redactlog.Logger).Stop() }},
+	{ID: readonly.ID, Kind: extension.KindSQLAction, EntrypointID: readonly.EntrypointID, Build: func(h hostapi.Host) any { return readonly.New(h) }},
 	{ID: servermetrics.ID, Kind: extension.KindSQLAction, EntrypointID: servermetrics.EntrypointID, Build: func(h hostapi.Host) any { return servermetrics.New(h) }},
 	{ID: writeaudit.ID, Kind: extension.KindSQLAction, EntrypointID: writeaudit.EntrypointID, Build: func(h hostapi.Host) any { return writeaudit.New(h) },
 		OnEnable: func(impl any) { impl.(*writeaudit.Auditor).Start() }, OnDisable: func(impl any) { impl.(*writeaudit.Auditor).Stop() }},
@@ -82,11 +84,30 @@ func byID(id string) (Definition, bool) {
 	return Definition{}, false
 }
 
+// manifestFiles names each built-in extension's manifest file.
+var manifestFiles = map[string]string{
+	sqlformat.ID:     "sql-format",
+	ddltemplate.ID:   "ddl-viewer",
+	triggers.ID:      "triggers",
+	export.ID:        "export",
+	explain.ID:       "explain",
+	schemacompare.ID: "schema-compare",
+	adminpolicy.ID:   "admin-policy",
+	license.ID:       "license",
+	mcpaccess.ID:     "mcp-access",
+	redactlog.ID:     "redact-log",
+	readonly.ID:      "read-only",
+	servermetrics.ID: "server-metrics",
+	writeaudit.ID:    "write-audit",
+}
+
 // Manifest returns the embedded manifest of one built-in extension.
 func Manifest(id string) (json.RawMessage, error) {
-	data, err := manifests.ReadFile("manifests/" + map[string]string{
-		sqlformat.ID: "sql-format", ddltemplate.ID: "ddl-viewer", triggers.ID: "triggers", export.ID: "export", explain.ID: "explain", schemacompare.ID: "schema-compare", adminpolicy.ID: "admin-policy", license.ID: "license", mcpaccess.ID: "mcp-access", redactlog.ID: "redact-log", servermetrics.ID: "server-metrics", writeaudit.ID: "write-audit",
-	}[id] + ".json")
+	file, ok := manifestFiles[id]
+	if !ok {
+		return nil, fmt.Errorf("builtin %s: no manifest", id)
+	}
+	data, err := manifests.ReadFile("manifests/" + file + ".json")
 	if err != nil {
 		return nil, fmt.Errorf("builtin %s: %w", id, err)
 	}

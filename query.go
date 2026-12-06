@@ -409,6 +409,12 @@ func (a *App) runQuery(ctx context.Context, tabID, connID, query, database strin
 func (a *App) runStatementForQuery(ctx context.Context, conn *Connection, database string, drv dbcore.SQLDriver, txID string, query string, start time.Time) QueryResult {
 	if dbcore.IsReadQuery(query) {
 		limit := a.GetSettings().ResultLimit
+		// Enforced read-only (the read-only extension): outside a transaction
+		// the user opened on purpose, a read runs where the server itself
+		// refuses writes.
+		if txID == "" && a.GetSettings().EnforceReadOnly {
+			return a.enforcedRead(ctx, conn, database, query, limit, start)
+		}
 		fetch := limit
 		if limit > 0 {
 			fetch = limit + 1
