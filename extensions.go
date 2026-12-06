@@ -9,12 +9,85 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
+	"sync"
+	"time"
 
 	"github.com/Ben-guanzhi/host-sdk/extension"
 
 	"github.com/Ben-guanzhi/TableProGo/tableproxlsx"
 	"tablepro-go/internal/catalogmodel"
 )
+
+// StatementEvent is one executed statement, as the host hands it to statement
+// observers. It is a copy: an observer cannot alter what the host records.
+type StatementEvent struct {
+	ConnID   string
+	Database string
+	SQL      string
+	// Affected is the number of rows a write changed; 0 for a read.
+	Affected int64
+	// Duration is the statement's wall time.
+	Duration time.Duration
+	// Error is "" when the statement succeeded.
+	Error string
+	// Source says who ran it: "" the user, "mcp" a client, "llm" an assistant.
+	Source string
+}
+
+// StatementSink receives executed statements. It must return quickly and must
+// not run statements of its own: the host calls it on the query path.
+type StatementSink interface {
+	OnStatement(ev StatementEvent)
+}
+
+// stmtObserverSet is the App's list of statement observers. Its zero value is
+// ready to use and holds nobody.
+type stmtObserverSet struct {
+	mu    sync.Mutex
+	sinks []StatementSink
+}
+
+// add registers a sink and returns what removes it again. Removing twice is
+// harmless.
+func (s *stmtObserverSet) add(sink StatementSink) (remove func()) {
+	s.mu.Lock()
+	s.sinks = append(s.sinks, sink)
+	s.mu.Unlock()
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			s.mu.Lock()
+			for i, o := range s.sinks {
+				if o == sink {
+					s.sinks = append(s.sinks[:i], s.sinks[i+1:]...)
+					break
+				}
+			}
+			s.mu.Unlock()
+		})
+	}
+}
+
+// notify hands one executed statement to every observer. It runs after the
+// statement, on the query path, and never affects the result: a panicking
+// observer is logged and dropped rather than failing the user's query. With no
+// observer it does no work beyond the lock.
+func (s *stmtObserverSet) notify(ev StatementEvent) {
+	s.mu.Lock()
+	sinks := append([]StatementSink(nil), s.sinks...)
+	s.mu.Unlock()
+	for _, sink := range sinks {
+		func() {
+			defer func() {
+				if r := recover(); r != nil {
+					log.Printf("statement observer panicked: %v", r)
+				}
+			}()
+			sink.OnStatement(ev)
+		}()
+	}
+}
 
 // Entrypoint ids of the built-in features. They are the contract between a
 // route and the extension that serves it.
@@ -41,6 +114,13 @@ func (a *App) setExtensions(r *extensionRuntime) { a.ext = r }
 // feature resolves an entrypoint and takes a reference on its component for
 // the duration of one call. A missing entrypoint is a disabled extension, not
 // an error of the caller: the returned error says which one.
+// Port for the write audit (P3). Rows are engine-neutral: a list of maps in
+// the shape the extension's JSON lines use.
+type writeAuditPort interface {
+	Recent(limit int) []map[string]any
+	Clear() error
+}
+
 func (a *App) feature(entrypointID string) (impl any, release func(), err error) {
 	disabled := func() (any, func(), error) {
 		return nil, nil, fmt.Errorf("%w：%s", errExtensionDisabled, entrypointID)

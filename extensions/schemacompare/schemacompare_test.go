@@ -15,6 +15,7 @@ import (
 // fakeHost is a hostapi.Host over open in-memory SQLite drivers, one per
 // connection. It records what the extension asks for.
 type fakeHost struct {
+	hostapi.Unimplemented
 	drivers map[string]hostapi.Driver
 	types   map[string]string // connection id -> engine type (default sqlite)
 

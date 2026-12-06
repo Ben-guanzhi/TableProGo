@@ -141,4 +141,16 @@ func (a *App) registerExtensionRoutes(mux *http.ServeMux) {
 	post(a, mux, "/api/extensions/uninstall", 409, func(a *App, body idRequest) (any, error) {
 		return a.UninstallExtension(body.ID)
 	})
+	// Write audit: read and clear. The extension itself is managed above.
+	post(a, mux, "/api/write-audit/list", 409, func(a *App, body struct {
+		Limit int `json:"limit"`
+	}) (any, error) {
+		return a.ListWriteAudit(body.Limit)
+	})
+	post(a, mux, "/api/write-audit/clear", 409, func(a *App, _ struct{}) (any, error) {
+		if err := a.ClearWriteAudit(); err != nil {
+			return nil, err
+		}
+		return map[string]bool{"cleared": true}, nil
+	})
 }

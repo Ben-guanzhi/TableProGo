@@ -14,6 +14,7 @@ import (
 
 // host is a hostapi.Host over one in-memory SQLite driver.
 type host struct {
+	hostapi.Unimplemented
 	drv   hostapi.Driver
 	kind  string
 	logs  []string

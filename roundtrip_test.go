@@ -22,7 +22,10 @@ import (
 
 // driverHost is a hostapi.Host over one open driver, so a test that holds a
 // driver directly can still run the export extension the way the app does.
-type driverHost struct{ drv dbcore.SQLDriver }
+type driverHost struct {
+	hostapi.Unimplemented
+	drv dbcore.SQLDriver
+}
 
 func (h driverHost) Connection(id string) (hostapi.Connection, error) {
 	return hostapi.Connection{ID: id, Type: "sqlite"}, nil
@@ -106,7 +109,7 @@ func TestInsertExportImportRoundTrip(t *testing.T) {
 		"CREATE TABLE dst (id INTEGER PRIMARY KEY, label TEXT, amt DECIMAL(38,6), note TEXT)"); err != nil {
 		t.Fatal(err)
 	}
-	script, err := export.New(driverHost{drv}).InsertScript("src", "", "", "dst", columns, scriptRows)
+	script, err := export.New(driverHost{drv: drv}).InsertScript("src", "", "", "dst", columns, scriptRows)
 	if err != nil {
 		t.Fatalf("export: %v", err)
 	}

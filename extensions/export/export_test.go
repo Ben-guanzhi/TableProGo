@@ -230,7 +230,7 @@ func BenchmarkInsertScriptOld(b *testing.B) {
 // fakeHost is the smallest hostapi.Host: it answers the settings questions and
 // fails every connection request. The refusals below are decided before any
 // connection is touched, which is exactly what they check.
-type fakeHost struct{ maxRows int }
+type fakeHost struct{ hostapi.Unimplemented; maxRows int }
 
 func (f fakeHost) Connection(string) (hostapi.Connection, error) {
 	return hostapi.Connection{}, errNoHost

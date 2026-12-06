@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"sync"
 
 	"github.com/Ben-guanzhi/host-sdk/extension"
 	"github.com/Ben-guanzhi/workspace-spec/gen/go/spec"
@@ -25,6 +26,7 @@ import (
 	"github.com/Ben-guanzhi/TableProGo/extensions/schemacompare"
 	"github.com/Ben-guanzhi/TableProGo/extensions/sqlformat"
 	"github.com/Ben-guanzhi/TableProGo/extensions/triggers"
+	"github.com/Ben-guanzhi/TableProGo/extensions/writeaudit"
 )
 
 //go:embed manifests/*.json
@@ -40,6 +42,10 @@ type Definition struct {
 	EntrypointID string
 	// Build creates the extension object for one host.
 	Build func(host hostapi.Host) any
+	// OnEnable / OnDisable are optional: what the extension does beyond being
+	// attached (start a subscription, stop it). They receive the built object.
+	OnEnable  func(impl any)
+	OnDisable func(impl any)
 }
 
 // All lists every built-in extension, ordered by id.
@@ -50,6 +56,8 @@ var All = []Definition{
 	{ID: export.ID, Kind: extension.KindExporter, EntrypointID: export.EntrypointID, Build: func(h hostapi.Host) any { return export.New(h) }},
 	{ID: explain.ID, Kind: extension.KindSQLAction, EntrypointID: explain.EntrypointID, Build: func(h hostapi.Host) any { return explain.New(h) }},
 	{ID: schemacompare.ID, Kind: extension.KindCatalogObjectProvider, EntrypointID: schemacompare.EntrypointID, Build: func(h hostapi.Host) any { return schemacompare.New(h) }},
+	{ID: writeaudit.ID, Kind: extension.KindSQLAction, EntrypointID: writeaudit.EntrypointID, Build: func(h hostapi.Host) any { return writeaudit.New(h) },
+		OnEnable: func(impl any) { impl.(*writeaudit.Auditor).Start() }, OnDisable: func(impl any) { impl.(*writeaudit.Auditor).Stop() }},
 }
 
 func init() { sort.Slice(All, func(i, j int) bool { return All[i].ID < All[j].ID }) }
@@ -66,7 +74,7 @@ func byID(id string) (Definition, bool) {
 // Manifest returns the embedded manifest of one built-in extension.
 func Manifest(id string) (json.RawMessage, error) {
 	data, err := manifests.ReadFile("manifests/" + map[string]string{
-		sqlformat.ID: "sql-format", ddltemplate.ID: "ddl-viewer", triggers.ID: "triggers", export.ID: "export", explain.ID: "explain", schemacompare.ID: "schema-compare",
+		sqlformat.ID: "sql-format", ddltemplate.ID: "ddl-viewer", triggers.ID: "triggers", export.ID: "export", explain.ID: "explain", schemacompare.ID: "schema-compare", writeaudit.ID: "write-audit",
 	}[id] + ".json")
 	if err != nil {
 		return nil, fmt.Errorf("builtin %s: %w", id, err)
@@ -95,8 +103,13 @@ func readManifest(def Definition) (*spec.ExtensionManifest, error) {
 	return m, nil
 }
 
+// built remembers each enabled extension's object for OnDisable.
+type builtMap map[string]any
+
 // Registry owns the extension manager and the entrypoint registry of one host.
 type Registry struct {
+	built   builtMap
+	bmu     sync.Mutex
 	manager *extension.Manager
 	points  *extension.Points
 	host    hostapi.Host
@@ -110,10 +123,10 @@ type Registry struct {
 // already bound, so the caller only has to keep it for the lifetime of the
 // process.
 func NewRegistry(ctx context.Context, store extension.Store, host hostapi.Host, disabled map[string]bool, wrap func(Definition, any) any) (*Registry, error) {
-	r := &Registry{points: extension.NewPoints(), host: host, wrap: wrap}
+	r := &Registry{points: extension.NewPoints(), host: host, wrap: wrap, built: builtMap{}}
 	r.manager = extension.NewManager(store, extension.NewBroker(extension.BrokerOptions{}), extension.Hooks{
 		Enable:  r.enable,
-		Disable: func(_ context.Context, id string) error { r.points.Detach(id); return nil },
+		Disable: func(_ context.Context, id string) error { r.disable(id); return nil },
 	})
 	r.points.Bind(r.manager)
 	for _, def := range All {
@@ -154,10 +167,36 @@ func (r *Registry) enable(_ context.Context, id string) error {
 		return fmt.Errorf("builtin %s: unknown", id)
 	}
 	impl := def.Build(r.host)
+	// The host's wrapper turns the object into the port it asserts it to; the
+	// lifecycle hooks get the extension's own object, not the wrapper.
+	obj := impl
 	if r.wrap != nil {
 		impl = r.wrap(def, impl)
 	}
-	return r.points.AttachImpl(id, def.Kind, def.EntrypointID, impl)
+	if err := r.points.AttachImpl(id, def.Kind, def.EntrypointID, impl); err != nil {
+		return err
+	}
+	// Attached first, so a hook that fails leaves nothing to undo: the host
+	// then rolls the state back and detaches.
+	if def.OnEnable != nil {
+		def.OnEnable(obj)
+	}
+	r.bmu.Lock()
+	r.built[id] = obj
+	r.bmu.Unlock()
+	return nil
+}
+
+// disable detaches the entrypoints and tells the extension it is going away.
+func (r *Registry) disable(id string) {
+	r.bmu.Lock()
+	impl, ok := r.built[id]
+	delete(r.built, id)
+	r.bmu.Unlock()
+	r.points.Detach(id)
+	if def, found := byID(id); found && ok && def.OnDisable != nil {
+		def.OnDisable(impl)
+	}
 }
 
 // Manager exposes the lifecycle manager (enable / disable / uninstall).

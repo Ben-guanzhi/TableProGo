@@ -1,0 +1,30 @@
+{
+  "apiVersion": "extension/v1alpha1",
+  "kind": "extension",
+  "metadata": {
+    "id": "com.bengz.ext.write-audit",
+    "name": "Write Audit",
+    "version": "1.0.0",
+    "vendor": "bengz",
+    "license": "MIT",
+    "description": "Durable log of the statements that changed data or structure."
+  },
+  "spec": {
+    "host": ">=0.0.0",
+    "runtime": "inproc",
+    "entrypoints": [
+      {
+        "type": "sql-action",
+        "id": "write-audit",
+        "impl": "inproc:github.com/Ben-guanzhi/TableProGo/extensions/writeaudit#New"
+      }
+    ],
+    "permissions": [
+      "fs:write-data"
+    ],
+    "uninstall": {
+      "dataPolicy": "export-then-preserve",
+      "requiresNoActiveConnection": false
+    }
+  }
+}

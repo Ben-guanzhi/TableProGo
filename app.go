@@ -40,6 +40,12 @@ type App struct {
 	// nil when nothing was registered: every feature route then answers
 	// errExtensionDisabled. Wired by registerBuiltins (extensions_register.go).
 	ext *extensionRuntime
+	// stmtObservers are the extensions that see executed statements (the
+	// write audit). They live on the App, apart from ext, so an extension is
+	// subscribed from the moment it is enabled — during registration, before
+	// the runtime is attached — and they die with the App: nothing registered
+	// here outlives it (ADR-001 R10).
+	stmtObservers stmtObserverSet
 	// passcodePath is the argon2id store's location (P2-9); a field rather
 	// than a computed constant so tests point it at a temp dir.
 	passcodePath  string

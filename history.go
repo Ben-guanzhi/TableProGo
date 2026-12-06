@@ -84,6 +84,14 @@ func (a *App) recordStatementFrom(source, connID, database, query string, result
 	if sql == "" {
 		return
 	}
+	// Extensions that observe statements (the write audit) see it here, after
+	// it ran and with its outcome. They run before the history lock so a slow
+	// observer cannot hold up history; the write itself happens after.
+	a.stmtObservers.notify(StatementEvent{
+		ConnID: connID, Database: strings.TrimSpace(database), SQL: sql,
+		Affected: result.AffectedRows, Duration: time.Duration(result.ExecutionTime * float64(time.Second)),
+		Error: result.Error, Source: source,
+	})
 	// Cut on runes so a Chinese comment in the statement cannot end mid-byte.
 	if r := []rune(sql); len(r) > historySQLChars {
 		sql = string(r[:historySQLChars]) + " …"

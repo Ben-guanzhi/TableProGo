@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -26,7 +27,51 @@ import (
 	"github.com/Ben-guanzhi/TableProGo/extensions/explain"
 	"github.com/Ben-guanzhi/TableProGo/extensions/hostapi"
 	"github.com/Ben-guanzhi/TableProGo/extensions/schemacompare"
+	"github.com/Ben-guanzhi/TableProGo/extensions/writeaudit"
 )
+
+// statementSink adapts an extension's sink to the host's: the host's event is
+// handed over field by field, since neither side names the other's type.
+type statementSink struct{ inner hostapi.StatementSink }
+
+func (s statementSink) OnStatement(ev StatementEvent) {
+	s.inner.OnStatement(hostapi.StatementEvent{
+		ConnID: ev.ConnID, Database: ev.Database, SQL: ev.SQL, Affected: ev.Affected,
+		Duration: ev.Duration, Error: ev.Error, Source: ev.Source,
+	})
+}
+
+// extensionDataDir is where extensions keep their own files, one directory per
+// extension id. The host does not read them; they are what uninstall exports.
+func (a *App) extensionDataDir() string { return filepath.Join(userDataDir(), "extensions") }
+
+func (h extensionHost) DataPath(extensionID, name string) string {
+	if extensionID == "" || name == "" || strings.ContainsAny(name, `/\:`) {
+		return ""
+	}
+	return filepath.Join(h.app.extensionDataDir(), extensionID, name)
+}
+
+func (h extensionHost) WriteFile(path string, data []byte) error {
+	if !strings.HasPrefix(path, h.app.extensionDataDir()+string(filepath.Separator)) {
+		return fmt.Errorf("extension data path is outside the extensions directory")
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	return writeFileAtomic(path, data)
+}
+
+func (h extensionHost) ReadFile(path string) ([]byte, error) {
+	if !strings.HasPrefix(path, h.app.extensionDataDir()+string(filepath.Separator)) {
+		return nil, fmt.Errorf("extension data path is outside the extensions directory")
+	}
+	return os.ReadFile(path)
+}
+
+func (h extensionHost) ObserveStatements(sink hostapi.StatementSink) func() {
+	return h.app.stmtObservers.add(statementSink{inner: sink})
+}
 
 // disabledExtensionsEnv lists built-in extensions that must come up disabled:
 // a comma-separated list of ids, or "all". It exists for the disable
@@ -95,6 +140,8 @@ func adaptBuiltin(def builtin.Definition, impl any) any {
 		return explainAdapter{inner: impl.(*explain.Reader)}
 	case schemacompare.ID:
 		return compareAdapter{inner: impl.(*schemacompare.Comparer)}
+	case writeaudit.ID:
+		return writeAuditAdapter{inner: impl.(*writeaudit.Auditor)}
 	}
 	return impl
 }
@@ -136,6 +183,26 @@ func (c compareAdapter) Compare(ctx context.Context, source, target CompareTarge
 	}
 	return out, nil
 }
+
+// writeAuditAdapter presents the write audit extension as writeAuditPort. The
+// extension's Entry type is its own; values cross as JSON so neither side
+// names the other's types.
+type writeAuditAdapter struct{ inner *writeaudit.Auditor }
+
+func (w writeAuditAdapter) Recent(limit int) []map[string]any {
+	entries := w.inner.Recent(limit)
+	out := make([]map[string]any, 0, len(entries))
+	for i := range entries {
+		var m map[string]any
+		if err := convert(&m, entries[i]); err != nil {
+			continue
+		}
+		out = append(out, m)
+	}
+	return out
+}
+
+func (w writeAuditAdapter) Clear() error { return w.inner.Clear() }
 
 func (c compareAdapter) Apply(ctx context.Context, req ApplySyncRequest) (ApplySyncResult, error) {
 	var in schemacompare.ApplySyncRequest
@@ -324,3 +391,40 @@ func (h extensionHost) Retain(obj any, estimatedBytes int64) func() {
 }
 
 func (h extensionHost) Logf(format string, args ...any) { log.Printf(format, args...) }
+
+// Query runs one read-only statement for an extension. It is refused unless the
+// kernel classifies it as a read and it is a single statement, so an extension
+// can never use this to change data. Plugin-backed connections answer through
+// their driver; everything else goes through the pool the user's own reads use.
+func (h extensionHost) Query(ctx context.Context, connID, database, sql string) (hostapi.ResultSet, error) {
+	stmt := strings.TrimSpace(sql)
+	if stmt == "" || !dbcore.IsReadQuery(stmt) {
+		return hostapi.ResultSet{}, fmt.Errorf("extension query refused: only a read statement is allowed")
+	}
+	conn, err := h.app.liveConnection(connID)
+	if err != nil {
+		return hostapi.ResultSet{}, err
+	}
+	if pluginConnection(conn) {
+		drv, err := h.app.pluginDriver(conn)
+		if err != nil {
+			return hostapi.ResultSet{}, err
+		}
+		res, err := drv.Execute(ctx, stmt)
+		result := queryResultFrom(res, err)
+		if result.Error != "" {
+			return hostapi.ResultSet{}, errors.New(result.Error)
+		}
+		return hostapi.ResultSet{Columns: columnNames(result.Columns), Rows: result.Rows}, nil
+	}
+	db, err := h.app.queryPool(conn, database)
+	if err != nil {
+		return hostapi.ResultSet{}, err
+	}
+	res, qerr := dbcore.RunQuery(ctx, db, stmt, nil)
+	result := queryResultFrom(res, qerr)
+	if result.Error != "" {
+		return hostapi.ResultSet{}, errors.New(result.Error)
+	}
+	return hostapi.ResultSet{Columns: columnNames(result.Columns), Rows: result.Rows}, nil
+}
