@@ -812,6 +812,17 @@ func (a *App) routes() *http.ServeMux {
 			log.Printf("stream xlsx: %v", err)
 		}
 	})
+	// The deep-link queue a window drains on mount: a link that arrived before
+	// the page existed (a cold start with tabula:// as the argument) would
+	// otherwise be missed, since the event sink is only wired once the window
+	// is up.
+	mux.HandleFunc("/api/deeplink/pending", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			w.WriteHeader(405)
+			return
+		}
+		writeJSON(w, map[string]any{"links": a.links.takePending()})
+	})
 	mux.HandleFunc("/api/favorites", func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case http.MethodGet:

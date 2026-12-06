@@ -115,6 +115,12 @@ export async function GetConnections(): Promise<Connection[]> {
   return get('/api/connections');
 }
 
+// The tabula:// links that arrived before this page existed (a cold start with
+// the link as the application's argument). The host's queue is drained here.
+export async function GetPendingDeepLinks(): Promise<{ links: unknown[] }> {
+  return get('/api/deeplink/pending');
+}
+
 // W17: a plugin-backed connection's console actions. The client has no idea what any
 // action means — it lists what the plugin declared and runs one by id. That is what lets
 // Milvus/Kafka/Pulsar/Nacos consoles ship as plugins instead of as features here.

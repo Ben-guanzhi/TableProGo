@@ -45,6 +45,9 @@ const usage = `TablePro Go
   --schema=<名>      命令行：目标 schema（--table 可选，缺省用引擎默认）
   --limit=<n>        命令行：行数上限（默认 200，最大 10000）
   --format=<格式>    命令行：table|json|csv（默认 table）
+  --url=<链接>       打开一条 tabula:// 深度链接（open/query）后退出
+  --register-url-scheme   把 tabula:// 协议关联到本程序（当前用户，Windows 注册表）
+  --unregister-url-scheme 取消上面的关联
   --version          打印版本与构建信息后退出（报告问题时会用到）
   --help, -h          显示本帮助
 
@@ -74,6 +77,14 @@ type cliOptions struct {
 	cliSchema   string
 	cliLimit    int
 	cliFormat   string
+	// The deep-link form (deeplink.go) and the protocol registration.
+	cliURL           string
+	registerScheme   bool
+	unregisterScheme bool
+	// args are the positional arguments the flag package left over. A bare
+	// tabula:// link is one of them: the operating system hands the whole URL
+	// to the executable without a flag.
+	args []string
 }
 
 // parseFlags resolves the command line with the flag package. -h prints the
@@ -116,6 +127,9 @@ func parseFlags() (cliOptions, error) {
 	fs.StringVar(&opts.cliSchema, "schema", "", "")
 	fs.IntVar(&opts.cliLimit, "limit", 0, "")
 	fs.StringVar(&opts.cliFormat, "format", "", "")
+	fs.StringVar(&opts.cliURL, "url", "", "")
+	fs.BoolVar(&opts.registerScheme, "register-url-scheme", false, "")
+	fs.BoolVar(&opts.unregisterScheme, "unregister-url-scheme", false, "")
 	err := fs.Parse(os.Args[1:])
 	if err == flag.ErrHelp {
 		os.Exit(0)
@@ -146,6 +160,7 @@ func parseFlags() (cliOptions, error) {
 	opts.serve = serve
 	opts.listen = listen
 	opts.serveWrites = serveWrites
+	opts.args = fs.Args()
 	return opts, nil
 }
 
@@ -218,6 +233,36 @@ func main() {
 		os.Exit(jobExitCode(res))
 	}
 
+	// The protocol registration is a per-user setting, not a run: it needs no
+	// app and no window, so it is answered before anything else is built.
+	if opts.registerScheme || opts.unregisterScheme {
+		if opts.registerScheme && opts.unregisterScheme {
+			fmt.Fprintln(os.Stderr, "链接协议: --register-url-scheme 与 --unregister-url-scheme 只能选一个")
+			os.Exit(2)
+		}
+		var err error
+		if opts.registerScheme {
+			err = registerURLScheme()
+		} else {
+			err = unregisterURLScheme()
+		}
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "链接协议: %v\n", err)
+			os.Exit(1)
+		}
+		return
+	}
+
+	// A deep link from outside — `--url=<链接>` or the bare tabula:// argument an
+	// operating system hands to the executable — runs headless and prints what
+	// it did. A running window is not needed for the link to be answered.
+	if raw, ok := opts.deepLink(); ok {
+		svc := newAppWithPaths(opts.configPath, opts.passcodePath)
+		code := runDeepLink(svc, raw)
+		svc.DisconnectAll()
+		os.Exit(code)
+	}
+
 	// The command-line form of the cli extension: one answer on stdout, then
 	// exit. It never opens a window, so it is resolved before the GUI app and
 	// before the API listener exists.
@@ -282,7 +327,34 @@ func main() {
 		Mac: application.MacOptions{
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
 		},
+		// A second instance (an tabula:// link handed to a running window by the
+		// operating system) forwards its arguments to this one and exits, so the
+		// link opens in the window the user already has.
+		SingleInstance: &application.SingleInstanceOptions{
+			UniqueID:       "com.bengz.tablepro.go",
+			ExitCode:       0,
+			AdditionalData: map[string]string{"origin": "tablepro-go"},
+			OnSecondInstanceLaunch: func(data application.SecondInstanceData) {
+				for _, arg := range data.Args {
+					if isTabulaURL(arg) {
+						svc.HandleDeepLink(arg)
+					}
+				}
+			},
+		},
 	})
+
+	// From here on a link is emitted to the window as it arrives; the queue in
+	// deepLinkDelivery is only for the cold start below.
+	svc.links.setEmitter(func(name string, data any) {
+		wailsApp.Event.Emit(name, data)
+	})
+
+	// A cold start with the link as its argument: the window does not exist yet,
+	// so the link is queued and the page drains it on mount.
+	if raw, ok := opts.deepLink(); ok {
+		svc.HandleDeepLink(raw)
+	}
 
 	wailsApp.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:     "TablePro Go",

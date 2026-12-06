@@ -228,6 +228,20 @@ func padRight(s string, width int) string {
 	return s
 }
 
+// deepLink returns the tabula:// link this command line carries: the --url
+// value, or the first positional argument that is one.
+func (o cliOptions) deepLink() (string, bool) {
+	if o.cliURL != "" {
+		return o.cliURL, true
+	}
+	for _, arg := range o.args {
+		if isTabulaURL(arg) {
+			return arg, true
+		}
+	}
+	return "", false
+}
+
 // cliActive reports whether any command-line flag was passed, so main knows to
 // take the headless path instead of opening a window.
 func (o cliOptions) cliActive() bool {

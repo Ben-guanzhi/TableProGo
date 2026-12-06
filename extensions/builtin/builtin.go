@@ -33,6 +33,7 @@ import (
 	"github.com/Ben-guanzhi/TableProGo/extensions/servermetrics"
 	"github.com/Ben-guanzhi/TableProGo/extensions/sqlboards"
 	"github.com/Ben-guanzhi/TableProGo/extensions/sqlformat"
+	"github.com/Ben-guanzhi/TableProGo/extensions/tabscheme"
 	"github.com/Ben-guanzhi/TableProGo/extensions/triggers"
 	"github.com/Ben-guanzhi/TableProGo/extensions/workspacesync"
 	"github.com/Ben-guanzhi/TableProGo/extensions/writeaudit"
@@ -73,6 +74,7 @@ var All = []Definition{
 	{ID: readonly.ID, Kind: extension.KindSQLAction, EntrypointID: readonly.EntrypointID, Build: func(h hostapi.Host) any { return readonly.New(h) }},
 	{ID: workspacesync.ID, Kind: extension.KindSQLAction, EntrypointID: workspacesync.EntrypointID, Build: func(h hostapi.Host) any { return workspacesync.New(h) }},
 	{ID: cli.ID, Kind: extension.KindSQLAction, EntrypointID: cli.EntrypointID, Build: func(h hostapi.Host) any { return cli.New(h) }},
+	{ID: tabscheme.ID, Kind: extension.KindSQLAction, EntrypointID: tabscheme.EntrypointID, Build: func(h hostapi.Host) any { return tabscheme.New(h) }},
 	{ID: sqlboards.ID, Kind: extension.KindSQLAction, EntrypointID: sqlboards.EntrypointID, Build: func(h hostapi.Host) any { return sqlboards.New(h) }},
 	{ID: servermetrics.ID, Kind: extension.KindSQLAction, EntrypointID: servermetrics.EntrypointID, Build: func(h hostapi.Host) any { return servermetrics.New(h) }},
 	{ID: writeaudit.ID, Kind: extension.KindSQLAction, EntrypointID: writeaudit.EntrypointID, Build: func(h hostapi.Host) any { return writeaudit.New(h) },
@@ -94,6 +96,7 @@ func byID(id string) (Definition, bool) {
 var manifestFiles = map[string]string{
 	sqlformat.ID:     "sql-format",
 	cli.ID:           "cli",
+	tabscheme.ID:     "tabscheme",
 	ddltemplate.ID:   "ddl-viewer",
 	triggers.ID:      "triggers",
 	export.ID:        "export",

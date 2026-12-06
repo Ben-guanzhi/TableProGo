@@ -40,6 +40,9 @@ type App struct {
 	// nil when nothing was registered: every feature route then answers
 	// errExtensionDisabled. Wired by registerBuiltins (extensions_register.go).
 	ext *extensionRuntime
+	// links delivers tabula:// deep links to the window (deeplink.go): queued
+	// before the window exists, emitted once it does.
+	links deepLinkDelivery
 	// stmtObservers are the extensions that see executed statements (the
 	// write audit). They live on the App, apart from ext, so an extension is
 	// subscribed from the moment it is enabled — during registration, before

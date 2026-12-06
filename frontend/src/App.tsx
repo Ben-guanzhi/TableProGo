@@ -59,6 +59,14 @@ import { foreignKeyEditRows, indexEditRows } from './lib/structureEdit';
 import type { ForeignKeyEditRow, IndexEditRow } from './lib/structureEdit';
 import { txBusy, txGate, txSettle, type TxOp } from './lib/txButtons';
 import {
+  DEEP_LINK_EVENT,
+  describeLink,
+  findConnection,
+  findTable,
+  normalizeDeepLink,
+  type DeepLink,
+} from './lib/deepLink';
+import {
   Connection,
   ConnectionConfig,
   DatabaseFilter,
@@ -73,9 +81,11 @@ import {
   PreviewCursor,
   KVValue,
   Column,
+  TableInfo,
 } from './types';
 import {
   GetConnections,
+  GetPendingDeepLinks,
   Connect,
   Disconnect,
   DisconnectAll,
@@ -1109,6 +1119,89 @@ function App() {
     setActiveTab(tab.id);
     loadObjectSection(tab, 'data');
   };
+
+  // tabula:// 深链（P3，db-dev 的 applyDeepLink 并入）：宿主把解析好的链接交给
+  // 窗口。链接只能打开一个已保存的连接，或把一条语句填进新标签——写操作仍归
+  // 界面上的确认流程，所以 tabula://import 在宿主一侧就被拒绝。
+  const applyDeepLink = async (link: DeepLink) => {
+    const conn = findConnection(connections, link.conn) ??
+      findConnection((await GetConnections()) as unknown as Connection[], link.conn);
+    if (!conn) {
+      toast.error(`链接里的连接不存在：${link.conn}`);
+      return;
+    }
+    await handleConnect(conn);
+    if (link.action === 'open') {
+      if (link.table) {
+        // 链接指名了一张表：在目录里找到它再打开，找不到就只提示——
+        // 猜一个名字打开错误的对象比不打开更糟。
+        try {
+          const tables = (await GetTables(conn.id, link.database ?? '')) as unknown as TableInfo[];
+          const found = findTable(tables, link.table);
+          if (found) {
+            openTableTab(
+              { connId: conn.id, database: link.database ?? '', schema: found.schema, table: found.name },
+              found.name,
+              found.type,
+            );
+          } else {
+            toast.success(`已打开 ${conn.name}（目录里没有 ${link.table}）`);
+          }
+        } catch (error) {
+          toast.success(`已打开 ${conn.name}：${(error as Error).message}`);
+        }
+      }
+      return;
+    }
+    // query：语句填入新标签，不自动执行——链接的“给我答案”在无窗口的
+    // --url 形式里已经成立，窗口里执行与否留给用户按运行键。
+    const tab: Tab = {
+      id: newTabId(),
+      title: link.sql && link.sql.length > 24 ? link.sql.slice(0, 24) + '…' : link.sql || '链接查询',
+      query: link.sql ?? '',
+      database: link.database ?? '',
+      isDirty: false,
+      connectionId: conn.id,
+    };
+    setTabs(current => [...current, tab]);
+    setActiveTab(tab.id);
+    toast.success(describeLink(link));
+  };
+
+  // 事件在桌面端才有（服务器模式没有 Wails runtime），所以动态导入：
+  // 取不到就只靠挂载时的队列。
+  const deepLinkHandler = useRef<(link: DeepLink) => void>(() => {});
+  deepLinkHandler.current = (link) => {
+    void applyDeepLink(link);
+  };
+  useEffect(() => {
+    let off: (() => void) | undefined;
+    void import('@wailsio/runtime')
+      .then(rt => {
+        if (typeof rt.Events?.On !== 'function') return;
+        off = rt.Events.On(DEEP_LINK_EVENT, (ev: { data?: unknown }) => {
+          const link = normalizeDeepLink(ev?.data);
+          if (link) deepLinkHandler.current(link);
+        });
+      })
+      .catch(() => {
+        // 服务器模式：没有运行时，队列仍覆盖冷启动。
+      });
+    return () => off?.();
+  }, []);
+  // 冷启动的链接：宿主在窗口存在前就收到了参数，先入队，页面挂载后取走。
+  useEffect(() => {
+    void GetPendingDeepLinks()
+      .then(({ links }) => {
+        for (const raw of links) {
+          const link = normalizeDeepLink(raw);
+          if (link) deepLinkHandler.current(link);
+        }
+      })
+      .catch(() => {
+        // 队列取不到（服务器模式未登录）不是错误：没有链接要处理。
+      });
+  }, []);
 
   // A key tab is a read of one Redis key. It has no editor and no write path:
   // the panel shows the value's rows and its type/TTL.

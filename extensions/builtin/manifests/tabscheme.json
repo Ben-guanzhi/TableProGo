@@ -1,0 +1,31 @@
+{
+  "apiVersion": "extension/v1alpha1",
+  "kind": "extension",
+  "metadata": {
+    "id": "com.bengz.ext.tabscheme",
+    "name": "tabula:// Links",
+    "version": "1.0.0",
+    "vendor": "bengz",
+    "license": "MIT",
+    "description": "A tabula:// link opens a saved connection or runs one read on it."
+  },
+  "spec": {
+    "host": ">=0.0.0",
+    "runtime": "inproc",
+    "entrypoints": [
+      {
+        "type": "sql-action",
+        "id": "tabscheme",
+        "impl": "inproc:github.com/Ben-guanzhi/TableProGo/extensions/tabscheme#New"
+      }
+    ],
+    "permissions": [
+      "net:db",
+      "fs:read-config"
+    ],
+    "uninstall": {
+      "dataPolicy": "no-user-data",
+      "requiresNoActiveConnection": true
+    }
+  }
+}
