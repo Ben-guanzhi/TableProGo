@@ -6,6 +6,7 @@ package main
 // extensions_register.go, and from then on are reached by entrypoint id.
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -158,4 +159,16 @@ type exportPort interface {
 	InsertScript(connID, database, schema, table string, columns []string, rows [][]interface{}) (string, error)
 	WorkbookTo(w io.Writer, columns []tableproxlsx.Column, rows [][]interface{}) error
 	Dictionary(connID, database string) (doc string, tables int, err error)
+}
+
+// Port for the server metrics board (P3): the figures of one connection.
+type serverMetricsPort interface {
+	Collect(ctx context.Context, connID string) ([]ServerMetric, error)
+}
+
+// ServerMetric is one figure on the board.
+type ServerMetric struct {
+	Group string `json:"group"`
+	Name  string `json:"name"`
+	Value string `json:"value"`
 }

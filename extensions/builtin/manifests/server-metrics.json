@@ -1,0 +1,30 @@
+{
+  "apiVersion": "extension/v1alpha1",
+  "kind": "extension",
+  "metadata": {
+    "id": "com.bengz.ext.server-metrics",
+    "name": "Server Metrics",
+    "version": "1.0.0",
+    "vendor": "bengz",
+    "license": "MIT",
+    "description": "Board of a connection's server-side running figures, gathered from read-only statements."
+  },
+  "spec": {
+    "host": ">=0.0.0",
+    "runtime": "inproc",
+    "entrypoints": [
+      {
+        "type": "sql-action",
+        "id": "server-metrics",
+        "impl": "inproc:github.com/Ben-guanzhi/TableProGo/extensions/servermetrics#New"
+      }
+    ],
+    "permissions": [
+      "net:db"
+    ],
+    "uninstall": {
+      "dataPolicy": "no-user-data",
+      "requiresNoActiveConnection": true
+    }
+  }
+}

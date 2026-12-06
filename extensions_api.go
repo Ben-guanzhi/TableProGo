@@ -147,6 +147,12 @@ func (a *App) registerExtensionRoutes(mux *http.ServeMux) {
 	}) (any, error) {
 		return a.ListWriteAudit(body.Limit)
 	})
+	// Server metrics board: one open connection, read-only figures.
+	post(a, mux, "/api/server-metrics", 409, func(a *App, body struct {
+		ConnID string `json:"connId"`
+	}) (any, error) {
+		return a.ServerMetrics(body.ConnID)
+	})
 	post(a, mux, "/api/write-audit/clear", 409, func(a *App, _ struct{}) (any, error) {
 		if err := a.ClearWriteAudit(); err != nil {
 			return nil, err

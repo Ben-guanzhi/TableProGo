@@ -27,6 +27,7 @@ import (
 	"github.com/Ben-guanzhi/TableProGo/extensions/explain"
 	"github.com/Ben-guanzhi/TableProGo/extensions/hostapi"
 	"github.com/Ben-guanzhi/TableProGo/extensions/schemacompare"
+	"github.com/Ben-guanzhi/TableProGo/extensions/servermetrics"
 	"github.com/Ben-guanzhi/TableProGo/extensions/writeaudit"
 )
 
@@ -142,6 +143,8 @@ func adaptBuiltin(def builtin.Definition, impl any) any {
 		return compareAdapter{inner: impl.(*schemacompare.Comparer)}
 	case writeaudit.ID:
 		return writeAuditAdapter{inner: impl.(*writeaudit.Auditor)}
+	case servermetrics.ID:
+		return serverMetricsAdapter{inner: impl.(*servermetrics.Collector)}
 	}
 	return impl
 }
@@ -203,6 +206,23 @@ func (w writeAuditAdapter) Recent(limit int) []map[string]any {
 }
 
 func (w writeAuditAdapter) Clear() error { return w.inner.Clear() }
+
+// serverMetricsAdapter presents the server metrics extension as serverMetricsPort.
+type serverMetricsAdapter struct{ inner *servermetrics.Collector }
+
+func (s serverMetricsAdapter) Collect(ctx context.Context, connID string) ([]ServerMetric, error) {
+	res, err := s.inner.Run(ctx, servermetrics.ActionCollect, map[string]any{"connId": connID})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ServerMetric, 0, len(res.Rows))
+	for _, row := range res.Rows {
+		if len(row) == 3 {
+			out = append(out, ServerMetric{Group: fmt.Sprint(row[0]), Name: fmt.Sprint(row[1]), Value: fmt.Sprint(row[2])})
+		}
+	}
+	return out, nil
+}
 
 func (c compareAdapter) Apply(ctx context.Context, req ApplySyncRequest) (ApplySyncResult, error) {
 	var in schemacompare.ApplySyncRequest

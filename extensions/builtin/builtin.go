@@ -24,6 +24,7 @@ import (
 	"github.com/Ben-guanzhi/TableProGo/extensions/export"
 	"github.com/Ben-guanzhi/TableProGo/extensions/hostapi"
 	"github.com/Ben-guanzhi/TableProGo/extensions/schemacompare"
+	"github.com/Ben-guanzhi/TableProGo/extensions/servermetrics"
 	"github.com/Ben-guanzhi/TableProGo/extensions/sqlformat"
 	"github.com/Ben-guanzhi/TableProGo/extensions/triggers"
 	"github.com/Ben-guanzhi/TableProGo/extensions/writeaudit"
@@ -56,6 +57,7 @@ var All = []Definition{
 	{ID: export.ID, Kind: extension.KindExporter, EntrypointID: export.EntrypointID, Build: func(h hostapi.Host) any { return export.New(h) }},
 	{ID: explain.ID, Kind: extension.KindSQLAction, EntrypointID: explain.EntrypointID, Build: func(h hostapi.Host) any { return explain.New(h) }},
 	{ID: schemacompare.ID, Kind: extension.KindCatalogObjectProvider, EntrypointID: schemacompare.EntrypointID, Build: func(h hostapi.Host) any { return schemacompare.New(h) }},
+	{ID: servermetrics.ID, Kind: extension.KindSQLAction, EntrypointID: servermetrics.EntrypointID, Build: func(h hostapi.Host) any { return servermetrics.New(h) }},
 	{ID: writeaudit.ID, Kind: extension.KindSQLAction, EntrypointID: writeaudit.EntrypointID, Build: func(h hostapi.Host) any { return writeaudit.New(h) },
 		OnEnable: func(impl any) { impl.(*writeaudit.Auditor).Start() }, OnDisable: func(impl any) { impl.(*writeaudit.Auditor).Stop() }},
 }
@@ -74,7 +76,7 @@ func byID(id string) (Definition, bool) {
 // Manifest returns the embedded manifest of one built-in extension.
 func Manifest(id string) (json.RawMessage, error) {
 	data, err := manifests.ReadFile("manifests/" + map[string]string{
-		sqlformat.ID: "sql-format", ddltemplate.ID: "ddl-viewer", triggers.ID: "triggers", export.ID: "export", explain.ID: "explain", schemacompare.ID: "schema-compare", writeaudit.ID: "write-audit",
+		sqlformat.ID: "sql-format", ddltemplate.ID: "ddl-viewer", triggers.ID: "triggers", export.ID: "export", explain.ID: "explain", schemacompare.ID: "schema-compare", servermetrics.ID: "server-metrics", writeaudit.ID: "write-audit",
 	}[id] + ".json")
 	if err != nil {
 		return nil, fmt.Errorf("builtin %s: %w", id, err)
