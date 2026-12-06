@@ -34,6 +34,9 @@ export const defaultSettings: AppSettings = {
   // clause-per-line style the backend has always produced.
   vimMode: false,
   formatPreset: 'default',
+  // P3: enforced read-only is opt-in — a user who turns it on is asking for a
+  // guarantee, and the engines whose server cannot give one say so.
+  enforceReadOnly: false,
 };
 
 // useSettingsEffect paints the theme and follows the OS preference while the

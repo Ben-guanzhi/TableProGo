@@ -64,7 +64,7 @@ import {
 } from 'react-icons/fi';
 import toast from 'react-hot-toast';
 import { AddFavorite, AppSettings, DeleteFavorite,
-  Favorite, FormatSQL, ListFavorites, RenameFavoriteFolder, UnfileFavoriteFolder,
+  Favorite, FormatSQL, GetPolicyStatus, ListFavorites, PolicyStatus, RenameFavoriteFolder, UnfileFavoriteFolder,
 } from '../api';
 import { ColumnInfo } from '../types';
 import { findNamedParams, substituteParams } from '../lib/namedParams';
@@ -315,6 +315,23 @@ const QueryEditor = forwardRef<QueryEditorHandle, QueryEditorProps>(function Que
   const view2Ref = useRef<EditorView | null>(null);
   const lastEmitted2 = useRef(query2);
   const [showSettings, setShowSettings] = React.useState(false);
+  // 策略与许可证（P3）：设置面板里说明「为什么这项是灰的 / 为什么需要许可证」。
+  // 只在面板打开时取一次——策略来自管理员文件，不会在会话中途变化。
+  const [policy, setPolicy] = useState<PolicyStatus | null>(null);
+  useEffect(() => {
+    if (!showSettings) return;
+    let alive = true;
+    void GetPolicyStatus()
+      .then(s => {
+        if (alive) setPolicy(s);
+      })
+      .catch(() => {
+        // 取不到策略不是错误：扩展被禁用时面板就少这一块。
+      });
+    return () => {
+      alive = false;
+    };
+  }, [showSettings]);
   // Favorites: the curated counterpart of history. Loaded when the menu opens,
   // so a favorite saved in another tab shows up without a refresh.
   const [favorites, setFavorites] = useState<Favorite[]>([]);
@@ -1207,6 +1224,23 @@ const QueryEditor = forwardRef<QueryEditorHandle, QueryEditorProps>(function Que
                     </select>
                   </label>
 
+                  <label className="flex items-start gap-2 p-1.5 text-xs text-ink hover:bg-raised rounded cursor-pointer border-t border-line mt-1 pt-2">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5"
+                      checked={settings.enforceReadOnly}
+                      onChange={e =>
+                        onSettingsChange({ ...settings, enforceReadOnly: e.target.checked })
+                      }
+                    />
+                    <span>
+                      服务端只读强制
+                      <span className="block text-2xs text-muted">
+                        读语句放进服务端拒绝写入的事务里；MySQL/PostgreSQL 有效，其它引擎会说明
+                      </span>
+                    </span>
+                  </label>
+
                   <label className="block p-1.5 text-xs text-ink border-t border-line mt-1 pt-2">
                     <span>事务超时（分钟）</span>
                     <span className="block text-2xs text-muted mb-1">
@@ -1274,6 +1308,20 @@ const QueryEditor = forwardRef<QueryEditorHandle, QueryEditorProps>(function Que
                   </label>
 
                   <div className="border-t border-line mt-1 pt-2 px-1.5">
+                    {/* 策略与许可证（P3）：设置项被管理员策略锁死、或许可证缺失时，
+                        这里给出原因，而不是让设置项静静地变灰。 */}
+                    {policy?.adminPolicy && (
+                      <p className="px-2 py-1 text-2xs text-secondary">
+                        管理员策略生效中{policy.locked.length > 0 ? `：已锁定 ${policy.locked.join('、')}` : ''}
+                      </p>
+                    )}
+                    {policy?.license && (
+                      <p className={`px-2 py-1 text-2xs ${policy.license.valid ? 'text-secondary' : 'text-danger'}`}>
+                        {policy.license.valid
+                          ? `许可证：${policy.license.licensee || '已授权'}${policy.license.tier ? `（${policy.license.tier}）` : ''}`
+                          : policy.license.reason || '许可证无效'}
+                      </p>
+                    )}
                     {onManagePasscode && (
                       <button
                         className="w-full flex items-center gap-1.5 px-2 py-1 rounded text-2xs border border-line text-secondary hover:text-ink hover:bg-raised"

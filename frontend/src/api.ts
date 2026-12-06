@@ -1784,6 +1784,10 @@ export interface AppSettings {
   // W2-c: the layout the format action applies — "default" | "compact" |
   // "expanded"; empty means default.
   formatPreset: string;
+  // P3: reads run inside a transaction the server itself refuses writes in
+  // (db-dev's RunReadOnly). Off by default, and only honoured by the engines
+  // whose server can enforce it (MySQL、PostgreSQL).
+  enforceReadOnly: boolean;
 }
 
 export async function GetSettings(): Promise<AppSettings> {
@@ -1792,4 +1796,25 @@ export async function GetSettings(): Promise<AppSettings> {
 
 export async function SaveSettings(settings: AppSettings): Promise<void> {
   await post('/api/settings', settings);
+}
+
+// PolicyStatus is what the settings screen shows about the policies in force
+// (P3: administrator policy + offline licence). Mirror of the backend type.
+export interface PolicyStatus {
+  adminPolicy: boolean;
+  locked: string[];
+  license?: {
+    configured: boolean;
+    required: boolean;
+    valid: boolean;
+    reason?: string;
+    licensee?: string;
+    tier?: string;
+    expires?: string;
+  };
+}
+
+// GetPolicyStatus reports why a setting is greyed out or a licence is missing.
+export async function GetPolicyStatus(): Promise<PolicyStatus> {
+  return post('/api/policy/status', {});
 }
