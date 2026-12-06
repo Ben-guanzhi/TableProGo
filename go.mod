@@ -65,10 +65,10 @@ require github.com/Ben-guanzhi/dbcore v0.18.4
 // host-sdk: L2 platform services, consumed via versioned require; v1.1.0 adds
 // the extension runtime (ADR-001 / P2)
 // (no local replace — go.work is local-only and never seen by CI).
-require github.com/Ben-guanzhi/host-sdk v1.2.0
+require github.com/Ben-guanzhi/host-sdk v1.3.0
 
 // Built-in extensions (ADR-001 / P2): separate module, versioned require.
-require github.com/Ben-guanzhi/TableProGo/extensions v0.2.0
+require github.com/Ben-guanzhi/TableProGo/extensions v0.3.0
 
 require (
 	github.com/Ben-guanzhi/TableProGo/tableproxlsx v0.1.3
