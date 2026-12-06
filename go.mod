@@ -16,7 +16,7 @@ require (
 
 require (
 	filippo.io/edwards25519 v1.2.0 // indirect
-	github.com/Ben-guanzhi/workspace-spec/gen/go/spec v0.9.0 // indirect
+	github.com/Ben-guanzhi/workspace-spec/gen/go/spec v0.10.0 // indirect
 	github.com/adrg/xdg v0.5.3 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/coder/websocket v1.8.14 // indirect
