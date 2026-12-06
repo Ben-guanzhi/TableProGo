@@ -30,6 +30,7 @@ import (
 	"github.com/Ben-guanzhi/TableProGo/extensions/redactlog"
 	"github.com/Ben-guanzhi/TableProGo/extensions/schemacompare"
 	"github.com/Ben-guanzhi/TableProGo/extensions/servermetrics"
+	"github.com/Ben-guanzhi/TableProGo/extensions/sqlboards"
 	"github.com/Ben-guanzhi/TableProGo/extensions/sqlformat"
 	"github.com/Ben-guanzhi/TableProGo/extensions/triggers"
 	"github.com/Ben-guanzhi/TableProGo/extensions/workspacesync"
@@ -70,6 +71,7 @@ var All = []Definition{
 		OnEnable: func(impl any) { impl.(*redactlog.Logger).Start() }, OnDisable: func(impl any) { impl.(*redactlog.Logger).Stop() }},
 	{ID: readonly.ID, Kind: extension.KindSQLAction, EntrypointID: readonly.EntrypointID, Build: func(h hostapi.Host) any { return readonly.New(h) }},
 	{ID: workspacesync.ID, Kind: extension.KindSQLAction, EntrypointID: workspacesync.EntrypointID, Build: func(h hostapi.Host) any { return workspacesync.New(h) }},
+	{ID: sqlboards.ID, Kind: extension.KindSQLAction, EntrypointID: sqlboards.EntrypointID, Build: func(h hostapi.Host) any { return sqlboards.New(h) }},
 	{ID: servermetrics.ID, Kind: extension.KindSQLAction, EntrypointID: servermetrics.EntrypointID, Build: func(h hostapi.Host) any { return servermetrics.New(h) }},
 	{ID: writeaudit.ID, Kind: extension.KindSQLAction, EntrypointID: writeaudit.EntrypointID, Build: func(h hostapi.Host) any { return writeaudit.New(h) },
 		OnEnable: func(impl any) { impl.(*writeaudit.Auditor).Start() }, OnDisable: func(impl any) { impl.(*writeaudit.Auditor).Stop() }},
@@ -99,6 +101,7 @@ var manifestFiles = map[string]string{
 	mcpaccess.ID:     "mcp-access",
 	redactlog.ID:     "redact-log",
 	readonly.ID:      "read-only",
+	sqlboards.ID:     "sql-boards",
 	servermetrics.ID: "server-metrics",
 	workspacesync.ID: "workspace-sync",
 	writeaudit.ID:    "write-audit",

@@ -1,0 +1,32 @@
+{
+  "apiVersion": "extension/v1alpha1",
+  "kind": "extension",
+  "metadata": {
+    "id": "com.bengz.ext.sql-boards",
+    "name": "SQL Boards",
+    "version": "1.0.0",
+    "vendor": "bengz",
+    "license": "MIT",
+    "description": "Saved statements as cards, run together as a board of figures."
+  },
+  "spec": {
+    "host": ">=0.0.0",
+    "runtime": "inproc",
+    "entrypoints": [
+      {
+        "type": "sql-action",
+        "id": "sql-boards",
+        "impl": "inproc:github.com/Ben-guanzhi/TableProGo/extensions/sqlboards#New"
+      }
+    ],
+    "permissions": [
+      "net:db",
+      "fs:read-config",
+      "fs:write-data"
+    ],
+    "uninstall": {
+      "dataPolicy": "export-then-preserve",
+      "requiresNoActiveConnection": false
+    }
+  }
+}

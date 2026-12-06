@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { FiActivity, FiAlertTriangle, FiBarChart2, FiBookOpen, FiBox, FiCode, FiCpu, FiDownload, FiFileText, FiInfo, FiEye, FiGitBranch, FiFolder, FiHelpCircle, FiKey, FiList, FiLoader, FiMessageCircle, FiMessageSquare, FiMonitor, FiPackage, FiRefreshCw, FiSearch, FiShare2, FiShield, FiShuffle, FiTable, FiTerminal, FiUsers } from 'react-icons/fi';
+import { FiActivity, FiAlertTriangle, FiBarChart2, FiBookOpen, FiPieChart, FiBox, FiCode, FiCpu, FiDownload, FiFileText, FiInfo, FiEye, FiGitBranch, FiFolder, FiHelpCircle, FiKey, FiList, FiLoader, FiMessageCircle, FiMessageSquare, FiMonitor, FiPackage, FiRefreshCw, FiSearch, FiShare2, FiShield, FiShuffle, FiTable, FiTerminal, FiUsers } from 'react-icons/fi';
 import { Toaster } from 'react-hot-toast';
 import { onEnter } from './lib/keyboard';
 import Sidebar, { NewTableTarget } from './components/Sidebar';
@@ -46,6 +46,7 @@ import TerminalPanel from './components/TerminalPanel';
 import FilesPanel from './components/FilesPanel';
 import MonitorPanel from './components/MonitorPanel';
 import ServerMetricsDialog from './components/ServerMetricsDialog';
+import SqlBoardsDialog from './components/SqlBoardsDialog';
 import ContainersPanel from './components/ContainersPanel';
 import MqttPanel from './components/MqttPanel';
 import NotesPanel from './components/NotesPanel';
@@ -248,6 +249,7 @@ function App() {
   // W-M1: the monitor panel (host.stats sampling ring).
   const [showMonitor, setShowMonitor] = useState(false);
   const [showMetrics, setShowMetrics] = useState(false);
+  const [showBoards, setShowBoards] = useState(false);
   // W-C1: containers over the ssh tunnel (second plugin, depends tunnel.proxy).
   const [showContainers, setShowContainers] = useState(false);
   // W-Q1 / W-N1: the MQTT console (publish gated) and the host-local notes surface.
@@ -2097,6 +2099,15 @@ useEffect(() => {
               <FiBarChart2 size={14} />
             </button>
             <button
+              className="p-1.5 text-secondary hover:text-ink shrink-0 disabled:opacity-30"
+              onClick={() => setShowBoards(true)}
+              disabled={!activeConnection}
+              title="SQL 看板：把常看的语句存成卡片，一次跑完（只读）"
+              aria-label="SQL 看板"
+            >
+              <FiPieChart size={14} />
+            </button>
+            <button
               className="p-1.5 text-secondary hover:text-ink shrink-0"
               onClick={() => setShowContainers(true)}
               title="容器：经 SSH 隧道访问 docker（navop-containers 依赖 tunnel.proxy）"
@@ -2664,6 +2675,14 @@ useEffect(() => {
 
       {showMonitor && (
         <MonitorPanel onClose={() => setShowMonitor(false)} />
+      )}
+
+      {showBoards && activeConnection && (
+        <SqlBoardsDialog
+          connId={activeConnection.id}
+          connName={activeConnection.name}
+          onClose={() => setShowBoards(false)}
+        />
       )}
 
       {showMetrics && activeConnection && (
