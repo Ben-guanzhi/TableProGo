@@ -32,6 +32,7 @@ import {
   queueCounts,
   toCSV,
   toJSON,
+  toHTML,
   toMarkdown,
   toRowChanges,
 } from '../gridView';
@@ -104,7 +105,7 @@ interface BodyRow {
 // The shapes the export menu offers. The two SQL ones are the same script taken
 // two different ways out; only the backend can render it, because only it knows
 // what each column holds.
-type ExportFormat = 'csv' | 'json' | 'markdown' | 'xlsx' | 'sql' | 'table';
+type ExportFormat = 'csv' | 'json' | 'markdown' | 'html' | 'xlsx' | 'sql' | 'table';
 
 // P1-8: past this many characters a tooltip is not a viewer — the cell shows a
 // preview and the full value opens in a dialog. The preview length keeps one
@@ -670,6 +671,10 @@ const DataGrid: React.FC<DataGridProps> = ({
     }
     if (format === 'markdown') {
       download(`${stem}.md`, 'text/markdown;charset=utf-8', toMarkdown(columns, visible));
+      return;
+    }
+    if (format === 'html') {
+      download(`${stem}.html`, 'text/html;charset=utf-8', toHTML(columns, visible));
       return;
     }
     if (format === 'xlsx') {

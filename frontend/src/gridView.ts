@@ -458,3 +458,22 @@ export const toTSV = (columns: ColumnLike[], rows: any[][]): string => {
   for (const row of rows) lines.push(line(columns.map((_, i) => tsvCell(row[i]))));
   return lines.join('\r\n');
 };
+
+// HTML 导出：一个转义过的 <table>，可粘进邮件或网页。这五个字符转义之后，
+// 任何单元格内容都只能是文本——未转义的 < 会让值变成标记（XSS）。
+const htmlCell = (value: any): string =>
+  cellText(value).replace(/[&<>"']/g, c => HTML_ESCAPES[c as keyof typeof HTML_ESCAPES]);
+
+const HTML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as const;
+
+export const toHTML = (columns: ColumnLike[], rows: any[][]): string => {
+  const row = (tag: string, cells: string[]) => `<tr>${cells.map(c => `<${tag}>${c}</${tag}>`).join('')}</tr>`;
+  const lines = [
+    '<table>',
+    `<thead>${row('th', columns.map(c => htmlCell(c.name)))}</thead>`,
+    '<tbody>',
+  ];
+  for (const r of rows) lines.push(row('td', columns.map((_, i) => htmlCell(r[i]))));
+  lines.push('</tbody>', '</table>');
+  return lines.join('\n');
+};

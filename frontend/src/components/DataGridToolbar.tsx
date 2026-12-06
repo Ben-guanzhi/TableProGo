@@ -47,7 +47,7 @@ export interface DataGridToolbarProps {
   onExportToggle: (rect: DOMRect) => void;
   onExportClose: () => void;
   canExportSQL: boolean;
-  onExport: (format: 'csv' | 'json' | 'markdown' | 'xlsx' | 'sql' | 'table') => void;
+  onExport: (format: 'csv' | 'json' | 'markdown' | 'html' | 'xlsx' | 'sql' | 'table') => void;
   onCopyInserts: () => void;
 }
 
@@ -195,6 +195,7 @@ const DataGridToolbar: React.FC<DataGridToolbarProps> = ({
           <MenuItem label="JSON" onClick={() => onExport('json')} />
           <MenuItem label="Markdown 表格" onClick={() => onExport('markdown')} />
           <MenuItem label="Excel（XLSX）" onClick={() => onExport('xlsx')} />
+          <MenuItem label="HTML 表格" onClick={() => onExport('html')} />
           <div className="my-1 border-t border-line-soft" />
           <MenuItem label="SQL（INSERT 文件）" disabled={!canExportSQL} onClick={() => onExport('sql')} />
           <MenuItem label="复制为 INSERT" disabled={!canExportSQL} onClick={onCopyInserts} />

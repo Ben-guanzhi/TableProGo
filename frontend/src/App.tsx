@@ -123,7 +123,7 @@ import { duplicateCombos, findShortcut, normalizeCombo } from './lib/shortcuts';
 import { fileStem, privateTitle } from './lib/privacy';
 import { AuthRequiredError, SAME_ORIGIN } from './api';
 import { download, downloadBlob } from './datagrid/download';
-import { toCSV, toJSON, toMarkdown, toTSV } from './gridView';
+import { toCSV, toHTML, toJSON, toMarkdown, toTSV } from './gridView';
 import {
   BeginTransaction,
   CommitTransaction,
@@ -815,6 +815,8 @@ function App() {
           download(`${stem}.${format}`, 'application/json', text);
         } else if (format === 'markdown') {
           download(`${stem}.md`, 'text/markdown;charset=utf-8', toMarkdown(cols, seen));
+        } else if (format === 'html') {
+          download(`${stem}.html`, 'text/html;charset=utf-8', toHTML(cols, seen));
         } else {
           const workbook = await ExportWorkbook(cols, seen);
           downloadBlob(`${stem}.xlsx`, workbook);

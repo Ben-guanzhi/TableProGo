@@ -26,9 +26,9 @@ export interface MagicFetchers {
   copyTable: (table: string, format: CopyFormat, where: string) => Promise<number>;
 }
 
-export type CopyFormat = 'csv' | 'tsv' | 'json' | 'jsonl' | 'markdown' | 'excel';
+export type CopyFormat = 'csv' | 'tsv' | 'json' | 'jsonl' | 'markdown' | 'html' | 'excel';
 
-const KNOWN_FORMATS: readonly CopyFormat[] = ['csv', 'tsv', 'json', 'jsonl', 'markdown', 'excel'];
+const KNOWN_FORMATS: readonly CopyFormat[] = ['csv', 'tsv', 'json', 'jsonl', 'markdown', 'html', 'excel'];
 
 const isKnownFormat = (s: string): s is CopyFormat =>
   (KNOWN_FORMATS as readonly string[]).includes(s.toLowerCase());
