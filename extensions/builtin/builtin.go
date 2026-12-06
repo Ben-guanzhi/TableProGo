@@ -19,10 +19,14 @@ import (
 	"github.com/Ben-guanzhi/host-sdk/extension"
 	"github.com/Ben-guanzhi/workspace-spec/gen/go/spec"
 
+	"github.com/Ben-guanzhi/TableProGo/extensions/adminpolicy"
 	"github.com/Ben-guanzhi/TableProGo/extensions/ddltemplate"
 	"github.com/Ben-guanzhi/TableProGo/extensions/explain"
 	"github.com/Ben-guanzhi/TableProGo/extensions/export"
 	"github.com/Ben-guanzhi/TableProGo/extensions/hostapi"
+	"github.com/Ben-guanzhi/TableProGo/extensions/license"
+	"github.com/Ben-guanzhi/TableProGo/extensions/mcpaccess"
+	"github.com/Ben-guanzhi/TableProGo/extensions/redactlog"
 	"github.com/Ben-guanzhi/TableProGo/extensions/schemacompare"
 	"github.com/Ben-guanzhi/TableProGo/extensions/servermetrics"
 	"github.com/Ben-guanzhi/TableProGo/extensions/sqlformat"
@@ -57,6 +61,11 @@ var All = []Definition{
 	{ID: export.ID, Kind: extension.KindExporter, EntrypointID: export.EntrypointID, Build: func(h hostapi.Host) any { return export.New(h) }},
 	{ID: explain.ID, Kind: extension.KindSQLAction, EntrypointID: explain.EntrypointID, Build: func(h hostapi.Host) any { return explain.New(h) }},
 	{ID: schemacompare.ID, Kind: extension.KindCatalogObjectProvider, EntrypointID: schemacompare.EntrypointID, Build: func(h hostapi.Host) any { return schemacompare.New(h) }},
+	{ID: adminpolicy.ID, Kind: extension.KindPolicyEnforcer, EntrypointID: adminpolicy.EntrypointID, Build: func(hostapi.Host) any { return adminpolicy.New() }},
+	{ID: license.ID, Kind: extension.KindPolicyEnforcer, EntrypointID: license.EntrypointID, Build: func(h hostapi.Host) any { return license.New(h) }},
+	{ID: mcpaccess.ID, Kind: extension.KindPolicyEnforcer, EntrypointID: mcpaccess.EntrypointID, Build: func(h hostapi.Host) any { return mcpaccess.New(h) }},
+	{ID: redactlog.ID, Kind: extension.KindLogSink, EntrypointID: redactlog.EntrypointID, Build: func(h hostapi.Host) any { return redactlog.New(h) },
+		OnEnable: func(impl any) { impl.(*redactlog.Logger).Start() }, OnDisable: func(impl any) { impl.(*redactlog.Logger).Stop() }},
 	{ID: servermetrics.ID, Kind: extension.KindSQLAction, EntrypointID: servermetrics.EntrypointID, Build: func(h hostapi.Host) any { return servermetrics.New(h) }},
 	{ID: writeaudit.ID, Kind: extension.KindSQLAction, EntrypointID: writeaudit.EntrypointID, Build: func(h hostapi.Host) any { return writeaudit.New(h) },
 		OnEnable: func(impl any) { impl.(*writeaudit.Auditor).Start() }, OnDisable: func(impl any) { impl.(*writeaudit.Auditor).Stop() }},
@@ -76,7 +85,7 @@ func byID(id string) (Definition, bool) {
 // Manifest returns the embedded manifest of one built-in extension.
 func Manifest(id string) (json.RawMessage, error) {
 	data, err := manifests.ReadFile("manifests/" + map[string]string{
-		sqlformat.ID: "sql-format", ddltemplate.ID: "ddl-viewer", triggers.ID: "triggers", export.ID: "export", explain.ID: "explain", schemacompare.ID: "schema-compare", servermetrics.ID: "server-metrics", writeaudit.ID: "write-audit",
+		sqlformat.ID: "sql-format", ddltemplate.ID: "ddl-viewer", triggers.ID: "triggers", export.ID: "export", explain.ID: "explain", schemacompare.ID: "schema-compare", adminpolicy.ID: "admin-policy", license.ID: "license", mcpaccess.ID: "mcp-access", redactlog.ID: "redact-log", servermetrics.ID: "server-metrics", writeaudit.ID: "write-audit",
 	}[id] + ".json")
 	if err != nil {
 		return nil, fmt.Errorf("builtin %s: %w", id, err)

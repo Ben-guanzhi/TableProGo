@@ -176,6 +176,9 @@ func (a *App) ListPlugins() (PluginPanel, error) {
 // accept it. It refuses to trust a file that does not exist — vouching for a
 // missing path would produce a trust entry that can never match.
 func (a *App) TrustPlugin(path, pluginType string) (PluginInfo, error) {
+	if allowed, reason := a.policyAllowed("plugins", map[string]any{"path": path}); !allowed {
+		return PluginInfo{}, fmt.Errorf("%s", reason)
+	}
 	abs, err := filepath.Abs(strings.TrimSpace(path))
 	if err != nil || strings.TrimSpace(path) == "" {
 		return PluginInfo{}, fmt.Errorf("插件路径无效")

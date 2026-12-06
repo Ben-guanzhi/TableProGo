@@ -1,0 +1,30 @@
+{
+  "apiVersion": "extension/v1alpha1",
+  "kind": "extension",
+  "metadata": {
+    "id": "com.bengz.ext.admin-policy",
+    "name": "Administrator Policy",
+    "version": "1.0.0",
+    "vendor": "bengz",
+    "license": "MIT",
+    "description": "Machine-level settings that tighten what the user may choose."
+  },
+  "spec": {
+    "host": ">=0.0.0",
+    "runtime": "inproc",
+    "entrypoints": [
+      {
+        "type": "policy-enforcer",
+        "id": "admin-policy",
+        "impl": "inproc:github.com/Ben-guanzhi/TableProGo/extensions/adminpolicy#New"
+      }
+    ],
+    "permissions": [
+      "fs:read-config"
+    ],
+    "uninstall": {
+      "dataPolicy": "no-user-data",
+      "requiresNoActiveConnection": false
+    }
+  }
+}

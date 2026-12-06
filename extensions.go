@@ -172,3 +172,142 @@ type ServerMetric struct {
 	Name  string `json:"name"`
 	Value string `json:"value"`
 }
+
+// Policy is a capability the host is about to exercise, with what a policy
+// needs in order to decide. A policy extension (the machine's administrator
+// settings, a licence, an MCP token level) observes and vetoes; it never
+// performs the operation.
+type Policy struct {
+	Capability string
+	Args       map[string]any
+}
+
+// PolicyDecision is one policy's answer. Value, when set, replaces what the
+// host was about to use (a stricter setting floor); Reason says what the user
+// can do about a denial.
+type PolicyDecision struct {
+	Allowed bool
+	Reason  string
+	Value   any
+}
+
+// policyChecker answers for one policy extension. The second result is false
+// when the extension has no opinion on this capability.
+type policyChecker func(p Policy) (PolicyDecision, bool)
+
+// policySet is the App's list of policy extensions. Its zero value allows
+// everything.
+type policySet struct {
+	mu       sync.Mutex
+	checkers []policyChecker
+}
+
+func (s *policySet) add(c policyChecker) {
+	s.mu.Lock()
+	s.checkers = append(s.checkers, c)
+	s.mu.Unlock()
+}
+
+// check asks every policy: the first denial wins, and the first replacement
+// value wins. With no checker it allows.
+func (s *policySet) check(p Policy) PolicyDecision {
+	s.mu.Lock()
+	checkers := append([]policyChecker(nil), s.checkers...)
+	s.mu.Unlock()
+	out := PolicyDecision{Allowed: true}
+	for _, c := range checkers {
+		d, ok := c(p)
+		if !ok {
+			continue
+		}
+		if !d.Allowed {
+			return d
+		}
+		if d.Value != nil && out.Value == nil {
+			out.Value = d.Value
+		}
+	}
+	return out
+}
+
+// policyAllowed is check for a caller that only needs the verdict.
+func (a *App) policyAllowed(capability string, args map[string]any) (bool, string) {
+	d := a.policies.check(Policy{Capability: capability, Args: args})
+	return d.Allowed, d.Reason
+}
+
+// effectiveSetting returns a setting with every policy applied: a floor
+// (administrator) replaces a looser user choice.
+func (a *App) effectiveSetting(name string, user any) any {
+	if v := a.policies.check(Policy{Capability: "setting", Args: map[string]any{"name": name, "value": user}}).Value; v != nil {
+		return v
+	}
+	return user
+}
+
+// policyPort is what a policy extension is attached as.
+type policyPort interface {
+	Check(ctx context.Context, p Policy) (PolicyDecision, bool)
+}
+
+// LogLine is one line of the application's log, as delivered to a log tee.
+type LogLine struct {
+	Time    time.Time
+	Level   string
+	Message string
+}
+
+// logTeeSet is the App's list of log sinks. With none, logging is unchanged.
+type logTeeSet struct {
+	mu   sync.Mutex
+	tees []logTee
+	seq  int
+}
+
+type logTee struct {
+	id int
+	fn func(LogLine)
+}
+
+func (s *logTeeSet) add(fn func(LogLine)) (remove func()) {
+	s.mu.Lock()
+	s.seq++
+	id := s.seq
+	s.tees = append(s.tees, logTee{id: id, fn: fn})
+	s.mu.Unlock()
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			s.mu.Lock()
+			for i, t := range s.tees {
+				if t.id == id {
+					s.tees = append(s.tees[:i], s.tees[i+1:]...)
+					break
+				}
+			}
+			s.mu.Unlock()
+		})
+	}
+}
+
+func (s *logTeeSet) deliver(l LogLine) {
+	s.mu.Lock()
+	tees := append([]logTee(nil), s.tees...)
+	s.mu.Unlock()
+	for _, tee := range tees {
+		tee.fn(l)
+	}
+}
+
+// Port for any sql-action extension: the host runs a named action and gets a
+// grid back. It is how panels for the boards, tokens and the like reach their
+// extension without a port of their own each.
+type actionPort interface {
+	Actions() []extension.ActionDecl
+	Run(ctx context.Context, action string, args map[string]any) (extension.Chunk, error)
+}
+
+const (
+	entryAdminPolicy = "admin-policy"
+	entryLicense     = "license"
+)

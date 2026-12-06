@@ -1,0 +1,30 @@
+{
+  "apiVersion": "extension/v1alpha1",
+  "kind": "extension",
+  "metadata": {
+    "id": "com.bengz.ext.redact-log",
+    "name": "Redacting Log",
+    "version": "1.0.0",
+    "vendor": "bengz",
+    "license": "MIT",
+    "description": "Application log written to a file with credentials redacted."
+  },
+  "spec": {
+    "host": ">=0.0.0",
+    "runtime": "inproc",
+    "entrypoints": [
+      {
+        "type": "log-sink",
+        "id": "redact-log",
+        "impl": "inproc:github.com/Ben-guanzhi/TableProGo/extensions/redactlog#New"
+      }
+    ],
+    "permissions": [
+      "fs:write-data"
+    ],
+    "uninstall": {
+      "dataPolicy": "export-then-preserve",
+      "requiresNoActiveConnection": false
+    }
+  }
+}

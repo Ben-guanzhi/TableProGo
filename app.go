@@ -46,6 +46,11 @@ type App struct {
 	// the runtime is attached — and they die with the App: nothing registered
 	// here outlives it (ADR-001 R10).
 	stmtObservers stmtObserverSet
+	// policies are the policy extensions (administrator settings, licence,
+	// MCP token levels); logTees the log sinks. Both live on the App like
+	// stmtObservers, for the same reason.
+	policies policySet
+	logTees  logTeeSet
 	// passcodePath is the argon2id store's location (P2-9); a field rather
 	// than a computed constant so tests point it at a temp dir.
 	passcodePath  string
@@ -466,8 +471,21 @@ func (a *App) effectiveExportMaxRows() int {
 
 func (a *App) GetSettings() AppSettings {
 	a.settingsMu.RLock()
-	defer a.settingsMu.RUnlock()
-	return a.settings
+	s := a.settings
+	a.settingsMu.RUnlock()
+	// A machine's administrator may set floors (adminpolicy extension). Every
+	// consumer of the settings sees the values in force, so one place applies
+	// them; the user's own file keeps what they chose.
+	if v, ok := a.effectiveSetting("safeMode", s.SafeMode).(string); ok {
+		s.SafeMode = v
+	}
+	if v, ok := a.effectiveSetting("idleLockMinutes", s.IdleLockMinutes).(int); ok {
+		s.IdleLockMinutes = v
+	}
+	if v, ok := a.effectiveSetting("lockOnHide", s.LockOnHide).(bool); ok {
+		s.LockOnHide = v
+	}
+	return s
 }
 
 func (a *App) SaveSettings(settings AppSettings) error {

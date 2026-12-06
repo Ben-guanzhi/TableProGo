@@ -1,0 +1,31 @@
+{
+  "apiVersion": "extension/v1alpha1",
+  "kind": "extension",
+  "metadata": {
+    "id": "com.bengz.ext.license",
+    "name": "Offline Licence",
+    "version": "1.0.0",
+    "vendor": "bengz",
+    "license": "MIT",
+    "description": "Offline ed25519 licence verification."
+  },
+  "spec": {
+    "host": ">=0.0.0",
+    "runtime": "inproc",
+    "entrypoints": [
+      {
+        "type": "policy-enforcer",
+        "id": "license",
+        "impl": "inproc:github.com/Ben-guanzhi/TableProGo/extensions/license#New"
+      }
+    ],
+    "permissions": [
+      "fs:read-config",
+      "fs:write-data"
+    ],
+    "uninstall": {
+      "dataPolicy": "export-then-preserve",
+      "requiresNoActiveConnection": false
+    }
+  }
+}

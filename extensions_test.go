@@ -30,11 +30,14 @@ const extensionsModule = "github.com/Ben-guanzhi/TableProGo/extensions"
 // literal (which, like an App with nothing registered, has no extensions).
 func registerBuiltins(t *testing.T, app *App) {
 	t.Helper()
-	reg, err := builtin.NewRegistry(context.Background(), &extension.MemoryStore{}, extensionHost{app: app}, nil, adaptBuiltin)
+	reg, err := builtin.NewRegistry(context.Background(), &extension.MemoryStore{}, extensionHost{app: app}, nil, app.adaptBuiltin)
 	if err != nil {
 		t.Fatalf("register builtins: %v", err)
 	}
 	app.setExtensions(&extensionRuntime{manager: reg.Manager(), points: reg.Points()})
+	// The policy checkers and the log fan-out are wired in the same step in
+	// the real startup (registerBuiltins).
+	app.registerPolicyCheckers()
 }
 
 // Only the composition root may import an extension package (ADR-001 R8).
@@ -111,7 +114,7 @@ func TestEachBuiltinCanBeDisabledOnItsOwn(t *testing.T) {
 	for _, def := range builtin.All {
 		app := &App{}
 		disabled := map[string]bool{def.ID: true}
-		reg, err := builtin.NewRegistry(context.Background(), &extension.MemoryStore{}, extensionHost{app: app}, disabled, adaptBuiltin)
+		reg, err := builtin.NewRegistry(context.Background(), &extension.MemoryStore{}, extensionHost{app: app}, disabled, app.adaptBuiltin)
 		if err != nil {
 			t.Fatalf("%s: %v", def.ID, err)
 		}

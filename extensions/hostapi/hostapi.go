@@ -110,6 +110,40 @@ type Host interface {
 	// executes, after it has run, together with its outcome. The returned
 	// function stops the delivery; it is what Disable calls.
 	ObserveStatements(sink StatementSink) (stop func())
+
+	// AttachLog registers a sink that receives every line the application
+	// logs. The returned function detaches it; it is what Disable calls.
+	AttachLog(sink LogTee) (stop func())
+	// Connections lists the saved connections without their secrets.
+	Connections() ([]Connection, error)
+	// OpenConnection connects a saved connection that is not open, so a
+	// connection named from outside (a command line, a URI) can be used.
+	OpenConnection(connID string) error
+	// ExportConnections returns every saved connection with its credentials,
+	// in the host's own format. It is for moving a profile between machines:
+	// the caller is trusted with the secrets and must protect them.
+	ExportConnections() ([]byte, error)
+	// ImportConnections adds the connections of an ExportConnections blob,
+	// renaming on a clash like the interactive import. It returns how many
+	// were added.
+	ImportConnections(data []byte) (int, error)
+	// QueryReadOnly runs one read-only statement inside a transaction the
+	// server itself enforces as read-only, on engines that have one
+	// (PostgreSQL, MySQL). Elsewhere it returns an error wrapping
+	// ErrNotEnforced; the caller decides whether to run the statement anyway.
+	QueryReadOnly(ctx context.Context, connID, database, sql string) (ResultSet, error)
+	// EffectiveSetting returns a setting after the host applied every policy
+	// to it: what is in force, which can be stricter than what the user chose.
+	// The second result is false for an unknown setting.
+	EffectiveSetting(name string) (value any, ok bool)
+}
+
+// ErrNotEnforced says the engine has no server-side read-only transaction.
+var ErrNotEnforced = errors.New("hostapi: the engine cannot enforce a read-only transaction")
+
+// LogTee receives the application's log lines.
+type LogTee interface {
+	WriteLog(level, message string)
 }
 
 // StatementEvent is one executed statement, as delivered to a StatementSink.
@@ -173,3 +207,53 @@ func (Base) RecordStatement(string, string, string, int64)            {}
 func (Base) GuardWrite(string) (bool, string)                         { return false, "" }
 func (Base) Retain(any, int64) func()                                 { return func() {} }
 func (Base) Logf(string, ...any)                                      {}
+
+func (Unimplemented) AttachLog(LogTee) func()               { return func() {} }
+func (Unimplemented) Connections() ([]Connection, error)    { return nil, ErrUnsupportedHost }
+func (Unimplemented) OpenConnection(string) error           { return ErrUnsupportedHost }
+func (Unimplemented) ExportConnections() ([]byte, error)    { return nil, ErrUnsupportedHost }
+func (Unimplemented) ImportConnections([]byte) (int, error) { return 0, ErrUnsupportedHost }
+func (Unimplemented) QueryReadOnly(context.Context, string, string, string) (ResultSet, error) {
+	return ResultSet{}, ErrUnsupportedHost
+}
+func (Unimplemented) EffectiveSetting(string) (any, bool) { return nil, false }
+
+func (Base) Connections() ([]Connection, error)    { return nil, ErrNoHost }
+func (Base) OpenConnection(string) error           { return ErrNoHost }
+func (Base) ExportConnections() ([]byte, error)    { return nil, ErrNoHost }
+func (Base) ImportConnections([]byte) (int, error) { return 0, ErrNoHost }
+func (Base) QueryReadOnly(context.Context, string, string, string) (ResultSet, error) {
+	return ResultSet{}, ErrNotEnforced
+}
+func (Base) EffectiveSetting(string) (any, bool) { return nil, false }
+
+// Policy is a capability the host is about to exercise, with what a policy
+// extension needs in order to decide. It observes and vetoes; it never
+// performs the operation. Known capabilities:
+//
+//	setting   Args: name, value (the user's choice) — a floor may replace it
+//	ai        the assistant is asked a question
+//	mcp       an MCP client is served (the built-in server)
+//	plugins   a plugin is enabled or run
+//	sync      the profile is written to or read from a shared folder
+//	mcp.tool  Args: token, tool, sql — an MCP client presenting its own token
+//	license   the licence state is asked for
+type Policy struct {
+	Capability string
+	Args       map[string]any
+}
+
+// PolicyDecision is a policy's answer for one capability. The second result
+// of Check says whether the extension has an opinion at all.
+type PolicyDecision struct {
+	Allowed bool
+	Reason  string
+	// Value, when set, replaces the user's choice for a setting.
+	Value any
+}
+
+// PolicyEnforcer is what a policy extension implements.
+type PolicyEnforcer interface {
+	Policies() []string
+	Check(ctx context.Context, p Policy) (PolicyDecision, bool)
+}

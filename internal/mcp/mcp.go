@@ -161,6 +161,9 @@ type request struct {
 	ID      json.RawMessage `json:"id,omitempty"`
 	Method  string          `json:"method"`
 	Params  json.RawMessage `json:"params,omitempty"`
+	// gate, when set, is asked before one tool call runs. The host sets it per
+	// request from the credential the client presented; nil means none.
+	gate func(tool string, args map[string]interface{}) error
 }
 
 type response struct {
@@ -194,7 +197,13 @@ func (s *Server) ready() bool {
 // Handle processes one JSON-RPC request. A notification (no id) returns nil: the
 // protocol says not to answer those.
 func (s *Server) Handle(raw []byte) []byte {
+	return s.HandleWith(raw, nil)
+}
+
+// HandleWith is Handle with a gate for this one request's tool calls.
+func (s *Server) HandleWith(raw []byte, gate func(tool string, args map[string]interface{}) error) []byte {
 	var req request
+	req.gate = gate
 	if err := json.Unmarshal(raw, &req); err != nil {
 		out, _ := json.Marshal(errResponse(nil, -32700, "parse error: "+err.Error()))
 		return out
@@ -384,6 +393,14 @@ func (s *Server) callTool(req *request) *response {
 	var params callParams
 	if err := json.Unmarshal(req.Params, &params); err != nil {
 		return errResponse(req.ID, -32602, "invalid params: "+err.Error())
+	}
+	if req.gate != nil {
+		if gerr := req.gate(params.Name, params.Arguments); gerr != nil {
+			return &response{JSONRPC: "2.0", ID: req.ID, Result: map[string]interface{}{
+				"content": []map[string]interface{}{{"type": "text", "text": gerr.Error()}},
+				"isError": true,
+			}}
+		}
 	}
 	content, err := s.dispatch(params.Name, params.Arguments)
 	if err != nil {

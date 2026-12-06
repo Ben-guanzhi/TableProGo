@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 )
 
 // ExtensionInfo is what the management screen shows for one extension.
@@ -153,10 +154,92 @@ func (a *App) registerExtensionRoutes(mux *http.ServeMux) {
 	}) (any, error) {
 		return a.ServerMetrics(body.ConnID)
 	})
+	// Any sql-action extension: list its actions, run one. A disabled extension
+	// answers with the usual error.
+	post(a, mux, "/api/extensions/actions", 409, func(a *App, body struct {
+		Entrypoint string `json:"entrypoint"`
+	}) (any, error) {
+		return a.ExtensionActions(body.Entrypoint)
+	})
+	post(a, mux, "/api/extensions/run", 409, func(a *App, body struct {
+		Entrypoint string         `json:"entrypoint"`
+		Action     string         `json:"action"`
+		Args       map[string]any `json:"args"`
+	}) (any, error) {
+		return a.RunExtensionAction(a.opContext(), body.Entrypoint, body.Action, body.Args)
+	})
+	// The policies in force, for the settings screen.
+	post(a, mux, "/api/policy/status", 409, func(a *App, _ struct{}) (any, error) {
+		return a.GetPolicyStatus(), nil
+	})
 	post(a, mux, "/api/write-audit/clear", 409, func(a *App, _ struct{}) (any, error) {
 		if err := a.ClearWriteAudit(); err != nil {
 			return nil, err
 		}
 		return map[string]bool{"cleared": true}, nil
 	})
+}
+
+// mcpTokenHeader carries a client's own MCP token (the mcpaccess extension).
+const mcpTokenHeader = "X-MCP-Token"
+
+// mcpTokenGate asks the policy extensions whether a token may run a tool. The
+// statement is passed along so a level can tell a read from a write.
+func (a *App) mcpTokenGate(secret, tool string, args map[string]interface{}) error {
+	sql, _ := args["sql"].(string)
+	allowed, reason := a.policyAllowed("mcp.tool", map[string]any{"token": secret, "tool": tool, "sql": sql})
+	if !allowed {
+		return fmt.Errorf("%s", reason)
+	}
+	return nil
+}
+
+// PolicyStatus is what the settings screen shows about the policies in force.
+type PolicyStatus struct {
+	// AdminPolicy says an administrator settings file is present; Locked lists
+	// the settings it fixes.
+	AdminPolicy bool     `json:"adminPolicy"`
+	Locked      []string `json:"locked"`
+	// License is the offline licence state; nil when the extension is off.
+	License *LicenseStatus `json:"license,omitempty"`
+}
+
+// LicenseStatus is the offline licence state as shown to the user.
+type LicenseStatus struct {
+	Configured bool   `json:"configured"`
+	Required   bool   `json:"required"`
+	Valid      bool   `json:"valid"`
+	Reason     string `json:"reason,omitempty"`
+	Licensee   string `json:"licensee,omitempty"`
+	Tier       string `json:"tier,omitempty"`
+	Expires    string `json:"expires,omitempty"`
+}
+
+// GetPolicyStatus reports the administrator policy and the licence. A user
+// whose settings are greyed out, or who is told a licence is missing, needs to
+// see why.
+func (a *App) GetPolicyStatus() PolicyStatus {
+	out := PolicyStatus{}
+	if chunk, err := a.RunExtensionAction(a.opContext(), entryAdminPolicy, "status", nil); err == nil && len(chunk.Rows) == 1 {
+		out.AdminPolicy = chunk.Rows[0][0] == true
+		for _, l := range strings.Split(asString(chunk.Rows[0][1]), ",") {
+			if l != "" {
+				out.Locked = append(out.Locked, l)
+			}
+		}
+	}
+	if impl, release, err := a.feature(entryLicense); err == nil {
+		defer release()
+		if chunk, err := impl.(actionPort).Run(a.opContext(), "status", nil); err == nil && len(chunk.Rows) == 1 {
+			r := chunk.Rows[0]
+			out.License = &LicenseStatus{
+				Configured: r[0] == true, Required: r[1] == true, Valid: r[2] == true,
+				Reason: asString(r[3]), Licensee: asString(r[4]), Tier: asString(r[5]), Expires: asString(r[6]),
+			}
+		}
+	}
+	if out.Locked == nil {
+		out.Locked = []string{}
+	}
+	return out
 }

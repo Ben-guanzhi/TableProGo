@@ -224,6 +224,9 @@ func (a *App) ConnectSavedConnections() []error {
 // client launches as a child process; it must write nothing else to stdout, so all
 // diagnostics go to stderr.
 func (a *App) RunMCPStdio(in io.Reader, out io.Writer) error {
+	if allowed, reason := a.policyAllowed("mcp", nil); !allowed {
+		return fmt.Errorf("%s", reason)
+	}
 	server := a.mcpServer()
 	reader := bufio.NewReaderSize(in, 1<<20)
 	writer := bufio.NewWriter(out)
@@ -283,7 +286,19 @@ func (a *App) serveMCP(w http.ResponseWriter, r *http.Request) {
 			fmt.Sprintf("MCP request body exceeds %d bytes", mcpMaxBodyBytes))
 		return
 	}
-	resp := a.mcpHTTPServerFor().Handle(body)
+	if allowed, reason := a.policyAllowed("mcp", nil); !allowed {
+		writeError(w, http.StatusForbidden, reason)
+		return
+	}
+	// A client may present one of its own tokens (mcpaccess extension) in
+	// X-MCP-Token; it is then held to that token's level on every tool call.
+	var gate func(string, map[string]interface{}) error
+	if secret := strings.TrimSpace(r.Header.Get(mcpTokenHeader)); secret != "" {
+		gate = func(tool string, args map[string]interface{}) error {
+			return a.mcpTokenGate(secret, tool, args)
+		}
+	}
+	resp := a.mcpHTTPServerFor().HandleWith(body, gate)
 	w.Header().Set("Content-Type", "application/json")
 	if resp == nil {
 		// A notification: the protocol says the answer is an empty 202.

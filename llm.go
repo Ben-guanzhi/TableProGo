@@ -105,6 +105,9 @@ func (a *App) AskLLM(ctx context.Context, question string) (string, error) {
 	if question == "" {
 		return "", fmt.Errorf("ask something")
 	}
+	if allowed, reason := a.policyAllowed("ai", nil); !allowed {
+		return "", fmt.Errorf("%s", reason)
+	}
 	cfg := LoadLLMConfig()
 	client := llm.New(cfg)
 
