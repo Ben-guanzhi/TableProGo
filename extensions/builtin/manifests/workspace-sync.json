@@ -1,0 +1,31 @@
+{
+  "apiVersion": "extension/v1alpha1",
+  "kind": "extension",
+  "metadata": {
+    "id": "com.bengz.ext.workspace-sync",
+    "name": "Workspace Sync",
+    "version": "1.0.0",
+    "vendor": "bengz",
+    "license": "MIT",
+    "description": "The saved connections as one passphrase-sealed file in a shared folder."
+  },
+  "spec": {
+    "host": ">=0.0.0",
+    "runtime": "inproc",
+    "entrypoints": [
+      {
+        "type": "sql-action",
+        "id": "workspace-sync",
+        "impl": "inproc:github.com/Ben-guanzhi/TableProGo/extensions/workspacesync#New"
+      }
+    ],
+    "permissions": [
+      "fs:read-config",
+      "fs:write-data"
+    ],
+    "uninstall": {
+      "dataPolicy": "no-user-data",
+      "requiresNoActiveConnection": false
+    }
+  }
+}

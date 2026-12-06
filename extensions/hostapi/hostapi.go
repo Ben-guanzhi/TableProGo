@@ -133,6 +133,15 @@ type Host interface {
 	// (PostgreSQL, MySQL). Elsewhere it returns an error wrapping
 	// ErrNotEnforced; the caller decides whether to run the statement anyway.
 	QueryReadOnly(ctx context.Context, connID, database, sql string) (ResultSet, error)
+	// PolicyCheck asks the host's policy extensions whether a capability is
+	// allowed — an extension that is about to do something an administrator
+	// may have switched off asks first.
+	PolicyCheck(capability string, args map[string]any) (allowed bool, reason string)
+	// WriteExternalFile and ReadExternalFile reach a file the user named,
+	// outside the extension's own data directory (a shared folder). They are
+	// for moving data the user asked to move, and nothing else.
+	WriteExternalFile(path string, data []byte) error
+	ReadExternalFile(path string) ([]byte, error)
 	// EffectiveSetting returns a setting after the host applied every policy
 	// to it: what is in force, which can be stricter than what the user chose.
 	// The second result is false for an unknown setting.
@@ -270,3 +279,15 @@ func ServerEnforcesReadOnly(engineType string) bool {
 	}
 	return false
 }
+
+func (Unimplemented) PolicyCheck(string, map[string]any) (bool, string) {
+	return true, ""
+}
+func (Unimplemented) WriteExternalFile(string, []byte) error { return ErrUnsupportedHost }
+func (Unimplemented) ReadExternalFile(string) ([]byte, error) {
+	return nil, ErrUnsupportedHost
+}
+
+func (Base) PolicyCheck(string, map[string]any) (bool, string) { return true, "" }
+func (Base) WriteExternalFile(string, []byte) error            { return ErrNoHost }
+func (Base) ReadExternalFile(string) ([]byte, error)           { return nil, ErrNoHost }

@@ -17,6 +17,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -66,7 +67,27 @@ func (h extensionHost) WriteFile(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	return writeFileAtomic(path, data)
+	// The host's atomic writer leaves the default mode, which is group- and
+	// world-readable on some systems. A file carrying credentials is written
+	// owner-only from the start, then renamed into place.
+	f, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".tmp")
+	if err != nil {
+		return err
+	}
+	tmp := f.Name()
+	defer os.Remove(tmp)
+	if err := f.Chmod(0o600); err != nil && runtime.GOOS != "windows" {
+		_ = f.Close()
+		return err
+	}
+	if _, err := f.Write(data); err != nil {
+		_ = f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
 }
 
 func (h extensionHost) ReadFile(path string) ([]byte, error) {
@@ -663,4 +684,21 @@ func (w logTeeWriter) Write(p []byte) (int, error) {
 	}
 	w.app.logTees.deliver(l)
 	return len(p), nil
+}
+
+func (h extensionHost) PolicyCheck(capability string, args map[string]any) (bool, string) {
+	return h.app.policyAllowed(capability, args)
+}
+
+// WriteExternalFile writes a file the user named, readable by its owner only:
+// what goes through here is a user's data being moved.
+func (h extensionHost) WriteExternalFile(path string, data []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	return writeFileAtomic(path, data)
+}
+
+func (h extensionHost) ReadExternalFile(path string) ([]byte, error) {
+	return os.ReadFile(path)
 }
