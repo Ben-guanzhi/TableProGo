@@ -3,7 +3,7 @@ module navop-containers
 go 1.26.0
 
 require (
-	github.com/Ben-guanzhi/dbcore v0.18.4
+	github.com/Ben-guanzhi/dbcore v0.20.2
 	golang.org/x/crypto v0.59.0
 	tablepro-go v0.0.0
 )
