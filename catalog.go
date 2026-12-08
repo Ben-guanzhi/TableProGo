@@ -9,12 +9,6 @@ import (
 	"strings"
 
 	"github.com/Ben-guanzhi/dbcore"
-	"github.com/Ben-guanzhi/dbcore/dm"
-	"github.com/Ben-guanzhi/dbcore/mssql"
-	"github.com/Ben-guanzhi/dbcore/mysql"
-	"github.com/Ben-guanzhi/dbcore/oracle"
-	"github.com/Ben-guanzhi/dbcore/postgres"
-	"github.com/Ben-guanzhi/dbcore/sqlite"
 	tableprosql "github.com/Ben-guanzhi/dbcore/sqltext"
 
 	"tablepro-go/internal/catalogmodel"
@@ -40,25 +34,11 @@ func (a *App) sqlDriver(conn *Connection, database string) (dbcore.SQLDriver, er
 // built-in driver of the engine whose wire protocol they speak; the alias only
 // renames the connection, the driver stack is the shared one.
 func driverFor(conn *Connection, db *sql.DB) (dbcore.SQLDriver, error) {
-	switch builtinEngine(conn.Type) {
-	case "sqlite":
-		return sqlite.NewFromDB(db), nil
-	case "postgresql":
-		return postgres.NewFromDB(db), nil
-	case "mysql":
-		return mysql.NewFromDB(db), nil
-	case "sqlserver":
-		return mssql.NewFromDB(db), nil
-	case "oracle":
-		return oracle.NewFromDB(db), nil
-	case "dm":
-		// W14: DM8 has its own wire protocol, so its own driver package. It is an
-		// engine of its own here rather than an Oracle alias: the dictionary and
-		// paging differ in the places this client uses (see dbcore/dm/catalog.go).
-		return dm.NewFromDB(db), nil
-	default:
+	spec, ok := builtinEngineSpecFor(conn.Type)
+	if !ok {
 		return nil, fmt.Errorf("unsupported type: %s", conn.Type)
 	}
+	return spec.newSQL(db), nil
 }
 
 // The metadata shapes live in internal/catalogmodel so paging/filters can move

@@ -9,8 +9,48 @@ package main
 // spelling the driver kind answers.
 
 import (
+	"database/sql"
 	"strings"
+
+	"github.com/Ben-guanzhi/dbcore"
+	"github.com/Ben-guanzhi/dbcore/dm"
+	"github.com/Ben-guanzhi/dbcore/mssql"
+	"github.com/Ben-guanzhi/dbcore/mysql"
+	"github.com/Ben-guanzhi/dbcore/oracle"
+	"github.com/Ben-guanzhi/dbcore/postgres"
+	"github.com/Ben-guanzhi/dbcore/sqlite"
 )
+
+// builtinEngineSpec is one compiled-in engine: the kernel kind it opens with,
+// the port it conventionally listens on, and the SQL capability wrapper around
+// a pool. Rule 5 says engine differences stay behind a capability interface, so
+// this is the only table that knows engine names — every seam that used to
+// carry its own switch over them reads from here instead, and the switches
+// cannot drift apart (they already had: three of the four were missing 达梦).
+type builtinEngineSpec struct {
+	kind   dbcore.DatabaseKind
+	port   int
+	newSQL func(*sql.DB) dbcore.SQLDriver
+}
+
+var builtinEngineSpecs = map[string]builtinEngineSpec{
+	"sqlite":     {dbcore.KindSQLite, 0, func(db *sql.DB) dbcore.SQLDriver { return sqlite.NewFromDB(db) }},
+	"postgresql": {dbcore.KindPostgres, 5432, func(db *sql.DB) dbcore.SQLDriver { return postgres.NewFromDB(db) }},
+	"mysql":      {dbcore.KindMySQL, 3306, func(db *sql.DB) dbcore.SQLDriver { return mysql.NewFromDB(db) }},
+	"sqlserver":  {dbcore.KindMSSQL, 1433, func(db *sql.DB) dbcore.SQLDriver { return mssql.NewFromDB(db) }},
+	"oracle":     {dbcore.KindOracle, 1521, func(db *sql.DB) dbcore.SQLDriver { return oracle.NewFromDB(db) }},
+	// W14: DM8 has its own wire protocol, so its own driver package. It is an
+	// engine of its own here rather than an Oracle alias: the dictionary and
+	// paging differ in the places this client uses (see dbcore/dm/catalog.go).
+	"dm": {dbcore.KindDM, 5236, func(db *sql.DB) dbcore.SQLDriver { return dm.NewFromDB(db) }},
+}
+
+// builtinEngineSpecFor resolves a persisted engine spelling (with aliases) onto
+// its built-in spec. ok is false when this build compiles no driver for it.
+func builtinEngineSpecFor(engineType string) (builtinEngineSpec, bool) {
+	spec, ok := builtinEngineSpecs[builtinEngine(engineType)]
+	return spec, ok
+}
 
 // engineAliases maps a protocol-compatible engine spelling onto the built-in
 // engine that serves it. The keys are exactly what ConnectionConfig.Type
@@ -25,6 +65,9 @@ var engineAliases = map[string]string{
 	"gaussdb":    "postgresql",
 	"kingbase":   "postgresql",
 	"kingbasees": "postgresql",
+	// 达梦 DM 的两种写法指向同一个内核引擎；不写这一条 dameng 就落不到
+	// builtinEngineSpecs，会被当成另一种引擎报给内核。
+	"dameng": "dm",
 }
 
 // builtinEngine canonicalizes an engine spelling onto its built-in driver's

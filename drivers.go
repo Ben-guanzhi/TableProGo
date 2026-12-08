@@ -1,16 +1,20 @@
 package main
 
-// Driver registration, in one place. database/sql's registry is global, so a
-// single blank import per process is all it takes — the copies that used to
-// sit at the top of eight files were paste noise, not separate registrations.
+// Driver registration, in one place. The kernel's engine packages register a
+// dbcore.Factory in their init(), which is what dbcore.Open dispatches on
+// (方案 2 阶段 C). The third-party drivers (go-sql-driver, lib/pq, mattn) are
+// gone: the kernel registers pgx + modernc + go-mssqldb + dameng instead, so
+// this binary no longer carries a cgo SQLite build constraint.
 //
 // 波 100 对齐（dbstudio 先例）：Oracle 的纯 Go 驱动 (go-ora) costs ~13MB, so it
 // is opt-in — build with `-tags oracle`; the default build serves MySQL /
-// PostgreSQL / SQLite. SQL Server 与达梦 (dameng) 由 connSpecAt 的 DSN 分支
-// 覆盖，其驱动注册在 dbcore 的对应包（drivers_dm.go 等，随用随引）。
+// PostgreSQL / SQLite. SQL Server 与达梦 (dameng) registered here too, since
+// their kernel packages are already a build dependency.
 
 import (
-	_ "github.com/go-sql-driver/mysql" // registers "mysql"
-	_ "github.com/lib/pq"              // registers "postgres"
-	_ "github.com/mattn/go-sqlite3"    // registers "sqlite3" (cgo; keep CGO_ENABLED=1)
+	_ "github.com/Ben-guanzhi/dbcore/dm"
+	_ "github.com/Ben-guanzhi/dbcore/mssql"
+	_ "github.com/Ben-guanzhi/dbcore/mysql"
+	_ "github.com/Ben-guanzhi/dbcore/postgres"
+	_ "github.com/Ben-guanzhi/dbcore/sqlite"
 )

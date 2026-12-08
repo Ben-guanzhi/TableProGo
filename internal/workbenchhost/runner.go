@@ -47,7 +47,6 @@ type Runner struct {
 	fiber      *ctxcore.Fiber
 	pluginPath string
 	dead       chan struct{} // closed when the CURRENT process died unexpectedly
-	deadOnce   sync.Once
 	stopped    bool
 
 	// recording (W-T3): one cast per channel, keyed by channel id. The recMu is
@@ -175,13 +174,17 @@ func (r *Runner) Launch(pluginPath string) error {
 		return fmt.Errorf("use plugin %s: %w", banner.PluginID, err)
 	}
 
+	// dead/deadOnce are per-launch locals, not runner fields: a later Launch must
+	// not be able to copy a sync.Once the previous launch's death watch is still
+	// inside. The runner's copy of the channel is published under r.mu only.
+	dead := make(chan struct{})
+	deadOnce := new(sync.Once)
 	r.mu.Lock()
 	r.proc = p
 	r.banner = banner
 	r.fiber = f
 	r.pluginPath = pluginPath
-	r.dead = make(chan struct{})
-	r.deadOnce = sync.Once{}
+	r.dead = dead
 	r.mu.Unlock()
 
 	// Death watch: the process-exit channel closes the runner's dead channel,
@@ -195,7 +198,7 @@ func (r *Runner) Launch(pluginPath string) error {
 		if f != nil {
 			r.store.Retire(f)
 		}
-		r.deadOnce.Do(func() { close(r.dead) })
+		deadOnce.Do(func() { close(dead) })
 	}()
 
 	// AD-2: a plugin whose dependencies are missing is NOT a launch failure —

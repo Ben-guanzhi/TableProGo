@@ -50,11 +50,8 @@ func (a *App) builtinDriver(conn *Connection) (dbcore.SQLDriver, error) {
 // Protocol-compatible aliases (OceanBase MySQL 模式 / openGauss / 金仓 …) ride the
 // built-in driver of the engine whose wire protocol they speak.
 func hasBuiltinDriver(engineType string) bool {
-	switch builtinEngine(engineType) {
-	case "sqlite", "postgresql", "mysql", "sqlserver", "oracle":
-		return true
-	}
-	return false
+	_, ok := builtinEngineSpecFor(engineType)
+	return ok
 }
 
 // pluginSpecFor reports the plugin registered for an engine, if any.

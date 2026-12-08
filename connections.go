@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"log"
 	"regexp"
@@ -13,12 +14,6 @@ import (
 	"github.com/Ben-guanzhi/dbcore"
 	"github.com/Ben-guanzhi/dbcore/plugindriver"
 
-	dbcoredm "github.com/Ben-guanzhi/dbcore/dm"
-	dbcoremssql "github.com/Ben-guanzhi/dbcore/mssql"
-	dbcoremysql "github.com/Ben-guanzhi/dbcore/mysql"
-	oracledsn "github.com/Ben-guanzhi/dbcore/oracledsn"
-	dbcorepg "github.com/Ben-guanzhi/dbcore/postgres"
-	dbcoresqlite "github.com/Ben-guanzhi/dbcore/sqlite"
 	"tablepro-go/internal/catalogsnap"
 	"tablepro-go/internal/pool"
 )
@@ -733,21 +728,8 @@ func connSpec(config ConnectionConfig) dbcore.ConnSpec {
 // connSpecAt is connSpec with the dialed endpoint overridden (SSH tunnel).
 func connSpecAt(config ConnectionConfig, host string, port int) dbcore.ConnSpec {
 	kind := dbcore.DatabaseKind(config.Type)
-	switch builtinEngine(config.Type) {
-	case "postgresql":
-		kind = dbcore.KindPostgres
-	case "sqlserver":
-		kind = dbcore.KindMSSQL
-	case "sqlite":
-		kind = dbcore.KindSQLite
-	case "mysql":
-		kind = dbcore.KindMySQL
-	case "oracle":
-		kind = dbcore.KindOracle
-	case "dm", "dameng":
-		// W14: 达梦 DM8. Its own wire protocol, so its own driver — the Oracle
-		// dialect it shares covers SQL text only.
-		kind = dbcore.KindDM
+	if spec, ok := builtinEngineSpecFor(config.Type); ok {
+		kind = spec.kind
 	}
 	return dbcore.ConnSpec{
 		Kind:     kind,
@@ -763,7 +745,38 @@ func connSpecAt(config ConnectionConfig, host string, port int) dbcore.ConnSpec 
 		ClientCert: config.ClientCert,
 		ClientKey:  config.ClientKey,
 		RootCert:   config.RootCA,
+		// Options is what the connection URI carried past the authority; the
+		// kernel's mysql/postgres DSN builders merge this into the driver DSN.
+		// It was previously never copied here, so `connect_timeout=5` and friends
+		// parsed by parseConnectionURI were silently dropped - the comment there
+		// claiming "the drivers already interpret them" was not true.
+		Params: driverSafeParams(config.Options),
 	}
+}
+
+// driverSafeParams strips driver flags that grant filesystem access rather than
+// tuning a connection. Connection options arrive from a URI the user pastes and
+// are reachable through the HTTP API, and TableProGo also runs as a multi-user
+// server, so this is a privilege boundary and not merely a naming detail.
+//
+// Currently denied: go-sql-driver/mysql's `allowAllFiles`, which relaxes LOCAL
+// INFILE so a database server can request an arbitrary file from THIS host -
+// in server mode that would let anyone who can edit a connection point at their
+// own server and read files off the host running TableProGo.
+func driverSafeParams(opts map[string]string) map[string]string {
+	if len(opts) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(opts))
+	for k, v := range opts {
+		switch strings.ToLower(strings.TrimSpace(k)) {
+		case "allowallfiles":
+			continue
+		default:
+			out[k] = v
+		}
+	}
+	return out
 }
 
 func createConnection(config ConnectionConfig) (*sql.DB, error) {
@@ -780,57 +793,45 @@ const connectPingTimeout = 10 * time.Second
 
 func createConnectionAt(config ConnectionConfig, host string, port int) (*sql.DB, error) {
 	spec := connSpecAt(config, host, port)
-	var dsn string
-	var driver string
-	switch builtinEngine(config.Type) {
-	case "mysql":
-		driver = "mysql"
-		dsn = dbcoremysql.DSN(spec)
-	case "postgresql":
-		driver = "postgres"
-		dsn = dbcorepg.DSN(spec)
-	case "sqlite":
-		driver = "sqlite3"
-		dsn = dbcoresqlite.DSN(spec)
-		// The kernel DSN is the bare file path; mattn/go-sqlite3 (the driver
-		// this binary registers) takes its pragmas as DSN parameters, which
-		// run on EVERY physical connection the pool opens. Exec-ing them once
-		// here only touched the first connection — the pool's secondary
-		// connections kept busy_timeout=0 and concurrent writes failed with
-		// SQLITE_BUSY immediately.
-		if config.Database != "" && config.Database != ":memory:" {
-			dsn += "?_journal_mode=WAL&_busy_timeout=5000&_synchronous=NORMAL"
-		}
-	case "sqlserver":
-		driver = "sqlserver"
-		dsn = dbcoremssql.DSN(spec)
-	case "oracle":
-		driver = "oracle"
-		dsn = oracledsn.DSN(spec)
-	case "dm", "dameng":
-		driver = "dm"
-		dsn = dbcoredm.DSN(spec)
-	default:
-		return nil, fmt.Errorf("unsupported database type: %s", config.Type)
-	}
-	db, err := sql.Open(driver, dsn)
-	if err != nil {
-		return nil, err
-	}
-	// The four pool knobs are applied through the kernel's PoolConfig so the
-	// two definitions of the same caps cannot drift (NF-1): this file owns the
-	// constants, the kernel owns the application.
-	dbcore.PoolConfig{
+	// Stage C: the engine is dispatched by spec.Kind through the kernel factory
+	// registry instead of a switch over hand-written DSNs. The kernel owns the
+	// driver registrations now, so drivers.go blank-imports the dbcore engine
+	// packages and this binary runs pgx + modernc (no cgo) rather than lib/pq +
+	// mattn/go-sqlite3. The kernel SQLite DSN already carries _pragma= on every
+	// physical connection, so the product-side pragma block is gone for good.
+	ctx, cancel := context.WithTimeout(context.Background(), connectPingTimeout)
+	defer cancel()
+	d, err := dbcore.Open(ctx, spec, dbcore.PoolConfig{
 		MaxOpen:     dbMaxOpenConns,
 		MaxIdle:     dbMaxIdleConns,
 		MaxLifetime: dbConnMaxLifetime,
 		MaxIdleTime: dbConnMaxIdleTime,
-	}.Apply(db)
-	// SQLite `:memory:` is per-connection: every pool connection would see its
+	})
+	if err != nil {
+		// An engine this build compiles no driver for owes the user the product's
+		// own refusal ("unsupported database type: …"), not the kernel's
+		// "no factory for …" — the latter reads like a build mistake rather than a
+		// missing driver. Rule 5 says the seam answers ErrNotSupported; this is
+		// where it is turned into the message the UI pins.
+		if errors.Is(err, dbcore.ErrNotSupported) {
+			return nil, fmt.Errorf("unsupported database type: %s", config.Type)
+		}
+		return nil, err
+	}
+	// The product's API surface is *sql.DB (Connection.DB, 41 call sites), so
+	// hand the handle back out through the kernel SQLRawDB capability. It is
+	// borrowed: d owns it and closes it, so the caller must not Close it.
+	db, err := dbcore.NewConnection(d).AsRawDB()
+	if err != nil {
+		_ = d.Close()
+		return nil, err
+	}
+	// SQLite :memory: is per-connection: every pool connection would see its
 	// own separate empty database, so a concurrent query could land on a fresh
 	// handle and observe a table that was just created on another. Pin the pool
-	// to a single connection (polydb's dbsqlite driver does the same).
-	if config.Type == "sqlite" && (config.Database == "" || config.Database == ":memory:") {
+	// to a single connection (polydb's dbsqlite driver does the same). The
+	// kernel's OpenSpec does not do this, so it stays product-side.
+	if builtinEngine(config.Type) == "sqlite" && (config.Database == "" || config.Database == ":memory:") {
 		db.SetMaxOpenConns(1)
 		db.SetMaxIdleConns(1)
 	}
@@ -851,19 +852,10 @@ func engineDefaultPortFor(config ConnectionConfig) int {
 }
 
 // builtinEngineDefaultPort is the port a built-in engine conventionally listens
-// on; aliases that do not declare their own fall through to their base engine.
+// on; aliases resolve to their base engine's port.
 func builtinEngineDefaultPort(engineType string) int {
-	switch builtinEngine(engineType) {
-	case "mysql":
-		return 3306
-	case "postgresql":
-		return 5432
-	case "sqlserver":
-		return 1433
-	case "oracle":
-		return 1521
-	case "sqlite":
-		return 0
+	if spec, ok := builtinEngineSpecFor(engineType); ok {
+		return spec.port
 	}
 	return 0
 }
