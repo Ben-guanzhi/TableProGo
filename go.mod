@@ -5,10 +5,9 @@ go 1.26.0
 toolchain go1.27.3
 
 require (
-	github.com/go-sql-driver/mysql v1.10.1
-	github.com/lib/pq v1.10.9
+	github.com/go-sql-driver/mysql v1.10.1 // indirect
 	github.com/mattn/go-sqlite3 v1.14.22
-	github.com/sijms/go-ora/v2 v2.9.0
+	github.com/sijms/go-ora/v2 v2.9.0 // indirect
 	github.com/wailsapp/wails/v3 v3.0.0-beta.24
 	github.com/xuri/excelize/v2 v2.11.0
 	github.com/zalando/go-keyring v0.2.8
@@ -65,7 +64,7 @@ require github.com/Ben-guanzhi/dbcore v0.21.0
 // host-sdk: L2 platform services, consumed via versioned require; v1.1.0 adds
 // the extension runtime (ADR-001 / P2)
 // (no local replace — go.work is local-only and never seen by CI).
-require github.com/Ben-guanzhi/host-sdk v1.3.0
+require github.com/Ben-guanzhi/host-sdk v1.4.0
 
 // Built-in extensions (ADR-001 / P2): separate module, versioned require.
 require github.com/Ben-guanzhi/TableProGo/extensions v0.3.0

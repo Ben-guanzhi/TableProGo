@@ -5,7 +5,7 @@ go 1.26.0
 require (
 	github.com/Ben-guanzhi/TableProGo/tableproxlsx v0.1.3
 	github.com/Ben-guanzhi/dbcore v0.21.0
-	github.com/Ben-guanzhi/host-sdk v1.3.0
+	github.com/Ben-guanzhi/host-sdk v1.4.0
 	github.com/Ben-guanzhi/workspace-spec/gen/go/spec v0.10.0
 	golang.org/x/crypto v0.59.0
 )

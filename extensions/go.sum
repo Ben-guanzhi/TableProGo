@@ -8,6 +8,8 @@ github.com/Ben-guanzhi/dbcore v0.21.0 h1:ss/mM8Jc/sq13iIdhd+tF/H9oVhyY7+KI+Cnxuo
 github.com/Ben-guanzhi/dbcore v0.21.0/go.mod h1:3rDtY6UcrNsNBUzwXAwnm9dBqUvcJUzaGmKDfhwyK7U=
 github.com/Ben-guanzhi/host-sdk v1.3.0 h1:PR/82hgJJUKDeoQlXo4897bOyBK8DDjHx3oBcRj6g3M=
 github.com/Ben-guanzhi/host-sdk v1.3.0/go.mod h1:OfFXhCJFlZom3i01warasqHCIhG3r70ISLyM6uAHYAI=
+github.com/Ben-guanzhi/host-sdk v1.4.0 h1:vDHtu087cSSOo13qDgW8jXYw9tw87iRI4ic+cWXKnkw=
+github.com/Ben-guanzhi/host-sdk v1.4.0/go.mod h1:OfFXhCJFlZom3i01warasqHCIhG3r70ISLyM6uAHYAI=
 github.com/Ben-guanzhi/workspace-spec/gen/go/spec v0.10.0 h1:NCLBUW5fvZhSs5p652dCiD8YGGFvVunJ6XmYu8ko8m0=
 github.com/Ben-guanzhi/workspace-spec/gen/go/spec v0.10.0/go.mod h1:mH0nByfjaR7h5XYOXJO1DSwr4C0P73nRur/pIbP7aQY=
 github.com/cespare/xxhash/v2 v2.3.0 h1:UL815xU9SqsFlibzuggzjXhog7bL6oX9BbNZnL2UFvs=
