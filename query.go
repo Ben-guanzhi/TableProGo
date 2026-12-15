@@ -16,7 +16,7 @@ import (
 
 	tableprosql "github.com/Ben-guanzhi/dbcore/sqltext"
 
-	"tablepro-go/internal/catalogmodel"
+	"github.com/Ben-guanzhi/host-sdk/gridmodel"
 )
 
 type QueryResult struct {
@@ -47,8 +47,8 @@ type QueryResult struct {
 	Sets []QueryResult `json:"sets,omitempty"`
 }
 
-// Column is the result-grid descriptor; the shape lives in catalogmodel.
-type Column = catalogmodel.Column
+// Column is the result-grid descriptor; the shape lives in host-sdk/gridmodel.
+type Column = gridmodel.Column
 
 // dedupeColumnNames makes duplicate result-column names unique in place: the
 // grid keys widths, filters and edits by name, so a JOIN projecting two `id`s

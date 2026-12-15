@@ -3,7 +3,7 @@ package main
 import (
 	"github.com/Ben-guanzhi/dbcore/ddl"
 
-	"tablepro-go/internal/catalogmodel"
+	hostcatalog "github.com/Ben-guanzhi/host-sdk/catalog"
 )
 
 // buildCreateTable reconstructs the DDL from catalog rows. It is a reading aid
@@ -11,7 +11,7 @@ import (
 // The assembly and the per-engine default normalization live in the shared
 // kernel (dbcore/ddl); this file only maps our catalog shapes onto its inputs
 // — no DDL dialect knowledge may grow here (INTEGRATION-PLAN P1-7).
-func buildCreateTable(dbType, schema, table string, columns []catalogmodel.ColumnInfo, types map[string]string, indexes []catalogmodel.IndexInfo, foreignKeys []catalogmodel.ForeignKeyInfo) string {
+func buildCreateTable(dbType, schema, table string, columns []hostcatalog.ColumnInfo, types map[string]string, indexes []hostcatalog.IndexInfo, foreignKeys []hostcatalog.ForeignKeyInfo) string {
 	cols := make([]ddl.Column, len(columns))
 	for i, column := range columns {
 		cols[i] = ddl.Column{

@@ -10,7 +10,7 @@ import (
 
 	"github.com/Ben-guanzhi/dbcore"
 	"github.com/Ben-guanzhi/dbcore/ddl"
-	"tablepro-go/internal/catalogmodel"
+	hostcatalog "github.com/Ben-guanzhi/host-sdk/catalog"
 )
 
 // ColumnEdit is one row of the structure editor's form.
@@ -97,7 +97,7 @@ func (a *App) buildStructureEdits(req StructureEditRequest) (StructureEditResult
 	if err != nil {
 		return res, err
 	}
-	currentByName := make(map[string]catalogmodel.ColumnInfo, len(current))
+	currentByName := make(map[string]hostcatalog.ColumnInfo, len(current))
 	for _, c := range current {
 		currentByName[strings.ToLower(c.Name)] = c
 	}

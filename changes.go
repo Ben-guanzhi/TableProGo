@@ -1,8 +1,8 @@
 package main
 
-// The edit-to-SQL builder lives in internal/changes; this file keeps the App
-// wiring (connection lookup, catalog read, transaction) and the type aliases the
-// rest of the package (and the JSON API) already uses.
+// The edit-to-SQL builder lives in host-sdk/changes (ADR-005); this file keeps
+// the App wiring (connection lookup, catalog read, transaction) and the type
+// aliases the rest of the package (and the JSON API) already uses.
 
 import (
 	"context"
@@ -14,7 +14,7 @@ import (
 	"github.com/Ben-guanzhi/dbcore"
 	tableprosql "github.com/Ben-guanzhi/dbcore/sqltext"
 
-	"tablepro-go/internal/changes"
+	"github.com/Ben-guanzhi/host-sdk/changes"
 )
 
 // TableRef names the object a statement writes to.

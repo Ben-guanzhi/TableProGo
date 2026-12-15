@@ -8,7 +8,7 @@ package main
 import (
 	"fmt"
 
-	"tablepro-go/internal/catalogmodel"
+	hostcatalog "github.com/Ben-guanzhi/host-sdk/catalog"
 )
 
 // resolveObjectSchema 归一 schema 级目录（触发器、函数/过程）的命名空间：
@@ -39,7 +39,7 @@ func cellString(v interface{}) string {
 
 // tableTriggers lists a table's triggers for the structure page. A missing or
 // disabled extension yields an empty list, as a failed read always did.
-func (a *App) tableTriggers(conn *Connection, database, schema, table string) []catalogmodel.TriggerInfo {
+func (a *App) tableTriggers(conn *Connection, database, schema, table string) []hostcatalog.TriggerInfo {
 	impl, release, err := a.feature(entryTriggerRead)
 	if err != nil {
 		return nil

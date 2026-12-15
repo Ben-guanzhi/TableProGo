@@ -79,7 +79,7 @@ func (a *App) handleGenerateData(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	// 本地 catalogmodel.ColumnInfo → 内核 dbcore.ColumnInfo（生成器只认
+	// 本地 host-sdk/catalog.ColumnInfo → 内核 dbcore.ColumnInfo（生成器只认
 	// 名字/类型/主键标记——其余业务字段不参与造数）。
 	kcols := make([]dbcore.ColumnInfo, len(cols))
 	for i, c := range cols {

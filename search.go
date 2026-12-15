@@ -1,9 +1,9 @@
 package main
 
 // Quick-open search. The per-connection catalog cache lives in
-// internal/catalogsnap; this file implements its Source (generation, database
-// list, per-database search) and the live fallback for connections whose
-// catalog is too large to keep.
+// host-sdk/catalogsnap (ADR-005); this file implements its Source (generation,
+// database list, per-database search) and the live fallback for connections
+// whose catalog is too large to keep.
 
 import (
 	"context"
@@ -15,7 +15,7 @@ import (
 	"github.com/Ben-guanzhi/dbcore"
 	fuzzy "github.com/Ben-guanzhi/dbcore/fuzzy"
 	tableprosql "github.com/Ben-guanzhi/dbcore/sqltext"
-	"tablepro-go/internal/catalogsnap"
+	"github.com/Ben-guanzhi/host-sdk/catalogsnap"
 )
 
 // ObjectMatch is one catalog hit for the quick-open box.

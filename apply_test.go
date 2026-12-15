@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"tablepro-go/internal/changes"
+	"github.com/Ben-guanzhi/host-sdk/changes"
 )
 
 // tableState reads the rows back as text, so an assertion is about the data the

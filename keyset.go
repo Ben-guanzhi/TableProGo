@@ -1,10 +1,10 @@
 package main
 
-// Keyset paging lives in internal/paging; these aliases keep the call sites in
-// query.go (and the surface the tests exercise) unchanged.
+// Keyset paging lives in host-sdk/paging (ADR-005); these aliases keep the
+// call sites in query.go (and the surface the tests exercise) unchanged.
 
 import (
-	"tablepro-go/internal/paging"
+	"github.com/Ben-guanzhi/host-sdk/paging"
 )
 
 type keyKind = paging.Kind

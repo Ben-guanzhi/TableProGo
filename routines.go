@@ -13,7 +13,7 @@ import (
 
 	"github.com/Ben-guanzhi/dbcore"
 
-	"tablepro-go/internal/catalogmodel"
+	hostcatalog "github.com/Ben-guanzhi/host-sdk/catalog"
 )
 
 func (a *App) extraMetadata(connID, database string) (dbcore.ExtraMetadataReader, *Connection, error) {
@@ -33,7 +33,7 @@ func (a *App) extraMetadata(connID, database string) (dbcore.ExtraMetadataReader
 }
 
 // GetRoutines lists one schema's stored functions and procedures.
-func (a *App) GetRoutines(connID, database, schema string) ([]catalogmodel.RoutineInfo, error) {
+func (a *App) GetRoutines(connID, database, schema string) ([]hostcatalog.RoutineInfo, error) {
 	x, conn, err := a.extraMetadata(connID, database)
 	if err != nil {
 		return nil, err
@@ -48,9 +48,9 @@ func (a *App) GetRoutines(connID, database, schema string) ([]catalogmodel.Routi
 	if err != nil {
 		return nil, err
 	}
-	out := make([]catalogmodel.RoutineInfo, 0, len(found))
+	out := make([]hostcatalog.RoutineInfo, 0, len(found))
 	for _, r := range found {
-		out = append(out, catalogmodel.RoutineInfo{Name: r.Name, Kind: r.Kind})
+		out = append(out, hostcatalog.RoutineInfo{Name: r.Name, Kind: r.Kind})
 	}
 	return out, nil
 }
@@ -82,7 +82,7 @@ func (a *App) GetRoutineDefinition(connID, database, schema, name string) (strin
 // declaration order. Only PostgreSQL has them; MySQL's ENUM is a column type
 // (visible in the column list) and the others have no equivalent, so the
 // kernel's ErrNotSupported becomes a readable message here.
-func (a *App) GetEnumTypes(connID, database, schema string) ([]catalogmodel.EnumTypeInfo, error) {
+func (a *App) GetEnumTypes(connID, database, schema string) ([]hostcatalog.EnumTypeInfo, error) {
 	x, conn, err := a.extraMetadata(connID, database)
 	if err != nil {
 		return nil, err
@@ -97,9 +97,9 @@ func (a *App) GetEnumTypes(connID, database, schema string) ([]catalogmodel.Enum
 	if err != nil {
 		return nil, err
 	}
-	out := make([]catalogmodel.EnumTypeInfo, 0, len(found))
+	out := make([]hostcatalog.EnumTypeInfo, 0, len(found))
 	for _, e := range found {
-		out = append(out, catalogmodel.EnumTypeInfo{Name: e.Name, Labels: e.Labels})
+		out = append(out, hostcatalog.EnumTypeInfo{Name: e.Name, Labels: e.Labels})
 	}
 	return out, nil
 }

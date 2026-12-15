@@ -14,8 +14,8 @@ import (
 	"github.com/Ben-guanzhi/dbcore"
 	"github.com/Ben-guanzhi/dbcore/plugindriver"
 
-	"tablepro-go/internal/catalogsnap"
-	"tablepro-go/internal/pool"
+	"github.com/Ben-guanzhi/host-sdk/catalogsnap"
+	"github.com/Ben-guanzhi/host-sdk/pool"
 )
 
 type Connection struct {
@@ -86,7 +86,7 @@ type Connection struct {
 	// half-open sockets are detected before the next statement would fail.
 	keepaliveStop chan struct{}
 
-	// pools caches one *sql.DB per database (internal/pool); poolsOnce builds it
+	// pools caches one *sql.DB per database (host-sdk/pool); poolsOnce builds it
 	// on first use so a connection that never browses another database pays
 	// nothing. poolsMu serializes creation (ensurePools, called from query
 	// paths outside connectionsMu) against teardown (closePools, called under
@@ -101,7 +101,7 @@ type Connection struct {
 
 	// catalog caches this connection's whole object list for quick-open,
 	// rebuilt only when App.catalogVersion moves past its generation
-	// (internal/catalogsnap).
+	// (host-sdk/catalogsnap).
 	catalog catalogsnap.Cache
 }
 

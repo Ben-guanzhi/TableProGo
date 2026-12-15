@@ -1,14 +1,14 @@
 package main
 
-// Cross-database pools live in internal/pool; this file keeps the engine rules
-// (which databases need a session of their own) and the connection wiring.
+// Cross-database pools live in host-sdk/pool (ADR-005); this file keeps the
+// engine rules (which databases need a session of their own) and the wiring.
 
 import (
 	"context"
 	"database/sql"
 	"fmt"
 
-	"tablepro-go/internal/pool"
+	"github.com/Ben-guanzhi/host-sdk/pool"
 )
 
 // poolFor returns the *sql.DB to introspect the given database with. PostgreSQL
@@ -83,7 +83,7 @@ func (c *Connection) ensurePools() {
 				return nil, err
 			}
 			return db, nil
-		}, maxPoolsPerConnection)
+		}, maxPoolsPerConnection, nil)
 	})
 }
 

@@ -17,7 +17,7 @@ import (
 	"github.com/Ben-guanzhi/host-sdk/extension"
 
 	"github.com/Ben-guanzhi/TableProGo/tableproxlsx"
-	"tablepro-go/internal/catalogmodel"
+	hostcatalog "github.com/Ben-guanzhi/host-sdk/catalog"
 )
 
 // StatementEvent is one executed statement, as the host hands it to statement
@@ -151,7 +151,7 @@ type ddlTemplatePort interface {
 }
 
 type triggerReaderPort interface {
-	TableTriggers(connID, database, schema, table string) []catalogmodel.TriggerInfo
+	TableTriggers(connID, database, schema, table string) []hostcatalog.TriggerInfo
 	Definition(connID, database, schema, trigger string) (string, error)
 }
 

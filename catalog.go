@@ -11,7 +11,7 @@ import (
 	"github.com/Ben-guanzhi/dbcore"
 	tableprosql "github.com/Ben-guanzhi/dbcore/sqltext"
 
-	"tablepro-go/internal/catalogmodel"
+	hostcatalog "github.com/Ben-guanzhi/host-sdk/catalog"
 )
 
 // sqlDriver wraps the pool metadata lookups use in the matching dbcore driver.
@@ -41,12 +41,12 @@ func driverFor(conn *Connection, db *sql.DB) (dbcore.SQLDriver, error) {
 	return spec.newSQL(db), nil
 }
 
-// The metadata shapes live in internal/catalogmodel so paging/filters can move
-// out of package main without dragging the App with them. Aliases keep every
-// call site and JSON tag identical.
+// The metadata shapes live in host-sdk/catalog so paging/filters can move out
+// of package main without dragging the App with them (ADR-005). Aliases keep
+// every call site and JSON tag identical.
 type (
-	TableInfo  = catalogmodel.TableInfo
-	ColumnInfo = catalogmodel.ColumnInfo
+	TableInfo  = hostcatalog.TableInfo
+	ColumnInfo = hostcatalog.ColumnInfo
 )
 
 func (a *App) GetDatabases(connID string) ([]string, error) {
@@ -425,12 +425,12 @@ func (a *App) GetColumns(connID string, database string, schema string, table st
 
 // IndexInfo describes an index or a unique/primary key constraint on a table.
 type (
-	IndexInfo      = catalogmodel.IndexInfo
-	ForeignKeyInfo = catalogmodel.ForeignKeyInfo
-	TableStructure = catalogmodel.TableStructure
-	CheckInfo      = catalogmodel.CheckInfo
-	PartitionInfo  = catalogmodel.PartitionInfo
-	EnumTypeInfo   = catalogmodel.EnumTypeInfo
+	IndexInfo      = hostcatalog.IndexInfo
+	ForeignKeyInfo = hostcatalog.ForeignKeyInfo
+	TableStructure = hostcatalog.TableStructure
+	CheckInfo      = hostcatalog.CheckInfo
+	PartitionInfo  = hostcatalog.PartitionInfo
+	EnumTypeInfo   = hostcatalog.EnumTypeInfo
 )
 
 func resolveSchema(conn *Connection, database, schema string) string {
