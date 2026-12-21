@@ -120,15 +120,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # host-sdk and workspace-spec are private modules in the same GitHub account.
-      # GITHUB_TOKEN (automatically provided) has read access to same-account repos.
-      # GOPRIVATE keeps the go tool from asking the public proxy/checksum DB;
-      # insteadOf injects the token for git fetches.
-      - name: authenticate private modules
-        shell: bash
-        run: |
-          git config --global url."https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/".insteadOf "https://github.com/"
-          echo "GOPRIVATE=github.com/Ben-guanzhi/host-sdk,github.com/Ben-guanzhi/workspace-spec" >> "$GITHUB_ENV"
+      # host-sdk and workspace-spec are now public (2026-12-21), so no
+      # authentication is needed. The go tool can fetch them directly from
+      # the public proxy.
 
       # frontend/tests/a11yContract.test.ts and contrast.test.ts read
       # ../../../dbcore/spec/a11y-baseline.json — a workspace-level contract
