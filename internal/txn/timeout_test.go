@@ -172,22 +172,32 @@ func TestTimeoutConcurrentSweepsRollBackExactlyOnce(t *testing.T) {
 func TestTimeoutTimedOutDistinguishesNoDeadlineFromDue(t *testing.T) {
 	var bounded Session
 	op := &fakeOpener{}
-	begin := time.Now()
+	// The deadline is fixed at Begin's own time.Now(), which is necessarily
+	// at or after any timestamp the test captures before the call. Probing
+	// "exactly the deadline" (preBegin + timeout) therefore races that
+	// interior clock: if Begin's now is even 1ns later than preBegin, the
+	// probe lands before the deadline and the assertion fails flakily
+	// (observed: 1/20 locally, red on CI). The deterministic probes are
+	// "not yet due" (strictly inside the window) and "past due" (strictly
+	// outside), which no clock skew can move across the boundary.
+	preBegin := time.Now()
 	if err := bounded.Begin(op, "app", 10*time.Minute); err != nil {
 		t.Fatal(err)
 	}
-	if bounded.TimedOut(begin.Add(9 * time.Minute)) {
+	if bounded.TimedOut(preBegin.Add(9 * time.Minute)) {
 		t.Fatal("not yet due")
 	}
-	if !bounded.TimedOut(begin.Add(10 * time.Minute)) {
-		t.Fatal("deadline exactly now counts as due")
+	// deadline = Begin's now + 10min >= preBegin + 10min, so preBegin +
+	// 11min is strictly past the deadline regardless of clock skew.
+	if !bounded.TimedOut(preBegin.Add(11 * time.Minute)) {
+		t.Fatal("past the deadline counts as due")
 	}
 
 	var unbounded Session
 	if err := unbounded.Begin(op, "app"); err != nil {
 		t.Fatal(err)
 	}
-	if unbounded.TimedOut(begin.Add(1000 * time.Hour)) {
+	if unbounded.TimedOut(preBegin.Add(1000 * time.Hour)) {
 		t.Fatal("a session without a timeout never times out")
 	}
 }
