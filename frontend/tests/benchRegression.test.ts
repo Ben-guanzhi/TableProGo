@@ -79,7 +79,10 @@ test('regression: column/test resolution hoist (A/B)', (t) => {
     `A 列索引/测试解析：旧 ${Math.round(oldNs).toLocaleString()} ns/op → 新 ${Math.round(newNs).toLocaleString()} ns/op ` +
     `(${Math.round(oldNs / newNs)}× 提升)`,
   );
-  assert.ok(newNs <= oldNs, '当前实现不应比旧写法慢');
+  // 10% tolerance: on loaded CI runners, both measurements are noisy; the
+  // assertion exists to catch a real regression, not to gate on sub-microsecond
+  // differences. See benchCollator.test.ts for the same pattern.
+  assert.ok(newNs <= oldNs * 1.1, '当前实现不应比旧写法慢（容差 10%）');
 });
 
 test('regression: sort key caching (A/B)', (t) => {

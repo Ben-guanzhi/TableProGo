@@ -32,5 +32,8 @@ test('bench: localeCompare vs Intl.Collator.compare', (t) => {
     `String.localeCompare ${Math.round(nsLocale).toLocaleString()} ns/op vs Intl.Collator.compare ${Math.round(nsCollator).toLocaleString()} ns/op ` +
     `(${Math.round(nsLocale / nsCollator)}× 提升)`,
   );
-  assert.ok(nsCollator <= nsLocale, '复用的 Collator 不应更慢');
+  // 10% tolerance: on loaded CI runners, both measurements are noisy; the
+  // assertion exists to catch a real regression (e.g. collator re-parsing
+  // locale on every call), not to gate on sub-microsecond differences.
+  assert.ok(nsCollator <= nsLocale * 1.1, '复用的 Collator 不应更慢（容差 10%）');
 });
