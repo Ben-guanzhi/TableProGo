@@ -120,6 +120,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # frontend/tests/a11yContract.test.ts and contrast.test.ts read
+      # ../../../dbcore/spec/a11y-baseline.json — a workspace-level contract
+      # file, not a Go module. The sibling checkout was removed in 051306f
+      # because Go builds no longer need it, but these two tests still do.
+      # Scoped to this job only; the go matrix does not need it.
+      - name: check out dbcore (sibling, for a11y contract tests)
+        run: |
+          git clone --depth 1 https://github.com/Ben-guanzhi/dbcore.git \
+            "$(dirname "$GITHUB_WORKSPACE")/dbcore"
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
