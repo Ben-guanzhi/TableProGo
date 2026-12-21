@@ -45,7 +45,11 @@ jobs:
         # //go:embed all:frontend/dist, so it cannot even compile `go vet` on a
         # runner that has not built the frontend yet, and that happens on this
         # job's separate runners.
-        dir: [tableprosql, tableproxlsx]
+        #
+        # `extensions` is a separate module too, and it carried a stale
+        # host-sdk v1.4.0 checksum for ten days without anyone noticing because
+        # no job built it: `go build ./...` in the root skips nested modules.
+        dir: [tableprosql, tableproxlsx, extensions]
     steps:
       - uses: actions/checkout@v4
 
@@ -56,6 +60,7 @@ jobs:
           cache-dependency-path: |
             tableprosql/go.sum
             tableproxlsx/go.sum
+            extensions/go.sum
             go.sum
 
       # Scoped to this module's own packages: ./... skips tableprosql/,
@@ -96,7 +101,10 @@ jobs:
       - name: no shared change sits behind its tag
         run: |
           failed=0
-          for mod in tableprosql tableproxlsx; do
+          # extensions carries its own go.sum and is required by the root module
+          # at a tag. It was missing here, so the stale host-sdk v1.4.0 checksum
+          # that made the module unbuildable at its own tag went unnoticed.
+          for mod in tableprosql tableproxlsx extensions; do
             tag=$(git tag --list "$mod/v*" --sort=-v:refname | head -n1)
             if [ -z "$tag" ]; then
               echo "::error::$mod has no tag, so the Fyne client cannot require it"

@@ -12,14 +12,12 @@ github.com/Azure/azure-sdk-for-go/sdk/security/keyvault/internal v1.2.0 h1:nCYfg
 github.com/Azure/azure-sdk-for-go/sdk/security/keyvault/internal v1.2.0/go.mod h1:ucUjca2JtSZboY8IoUqyQyuuXvwbMBVwFOm0vdQPNhA=
 github.com/AzureAD/microsoft-authentication-library-for-go v1.8.0 h1:Nljr4q1GRA/5vCrMONS+g4u4LRHNgOXVSh3O43J2CnI=
 github.com/AzureAD/microsoft-authentication-library-for-go v1.8.0/go.mod h1:Y33QHnf0FfdVewFFISOGe20mkZbxX4H839o955/PoeI=
-github.com/Ben-guanzhi/TableProGo/extensions v0.3.0 h1:MD/+t2FLg1ZzDOGo1E+5A24b2ZwH/TTp24e7uIAABL4=
-github.com/Ben-guanzhi/TableProGo/extensions v0.3.0/go.mod h1:p49HjGuP08spVK0dCWC0Xq7ZPHvf9kEctQ1R81+GlxA=
+github.com/Ben-guanzhi/TableProGo/extensions v0.3.1 h1:EtpUCCYtManP2zPTpoGUQYIVg4qSCxAJhMWj0Jiz3dU=
+github.com/Ben-guanzhi/TableProGo/extensions v0.3.1/go.mod h1:9BzELG17ALw3BHyxktXERT88i/+TLDpCcJcxd8nO/h8=
 github.com/Ben-guanzhi/TableProGo/tableproxlsx v0.1.3 h1:xpPb+xse9A6jEyA9fL5SJ7J1oXbVCb5Mwlcnd5CNkpQ=
 github.com/Ben-guanzhi/TableProGo/tableproxlsx v0.1.3/go.mod h1:vasT/cIK7zr/S4o4z7zkjPiZ9oKn4+AbHFvAVAX2M3I=
 github.com/Ben-guanzhi/dbcore v0.21.0 h1:ss/mM8Jc/sq13iIdhd+tF/H9oVhyY7+KI+Cnxuo8VbQ=
 github.com/Ben-guanzhi/dbcore v0.21.0/go.mod h1:3rDtY6UcrNsNBUzwXAwnm9dBqUvcJUzaGmKDfhwyK7U=
-github.com/Ben-guanzhi/host-sdk v1.3.0 h1:PR/82hgJJUKDeoQlXo4897bOyBK8DDjHx3oBcRj6g3M=
-github.com/Ben-guanzhi/host-sdk v1.3.0/go.mod h1:OfFXhCJFlZom3i01warasqHCIhG3r70ISLyM6uAHYAI=
 github.com/Ben-guanzhi/host-sdk v1.4.0 h1:QSYq1Be6KTihQw52u8EoFDxJ4Ao2bAbnOk2caymJIhY=
 github.com/Ben-guanzhi/host-sdk v1.4.0/go.mod h1:OfFXhCJFlZom3i01warasqHCIhG3r70ISLyM6uAHYAI=
 github.com/Ben-guanzhi/workspace-spec/gen/go/spec v0.10.0 h1:NCLBUW5fvZhSs5p652dCiD8YGGFvVunJ6XmYu8ko8m0=

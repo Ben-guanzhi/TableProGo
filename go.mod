@@ -67,7 +67,7 @@ require github.com/Ben-guanzhi/dbcore v0.21.0
 require github.com/Ben-guanzhi/host-sdk v1.4.0
 
 // Built-in extensions (ADR-001 / P2): separate module, versioned require.
-require github.com/Ben-guanzhi/TableProGo/extensions v0.3.0
+require github.com/Ben-guanzhi/TableProGo/extensions v0.3.1
 
 require (
 	github.com/Ben-guanzhi/TableProGo/tableproxlsx v0.1.3
