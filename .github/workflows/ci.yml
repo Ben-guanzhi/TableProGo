@@ -120,18 +120,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # host-sdk and workspace-spec are private modules. Without a credential,
-      # `go build` fails at them ("could not read Username for 'https://github.com'").
-      # Same pattern as vivastudio CI (c03fd9f): GOPRIVATE keeps the go tool from
-      # asking the public proxy, insteadOf injects the token for git fetches.
+      # host-sdk and workspace-spec are private modules in the same GitHub account.
+      # GITHUB_TOKEN (automatically provided) has read access to same-account repos.
+      # GOPRIVATE keeps the go tool from asking the public proxy/checksum DB;
+      # insteadOf injects the token for git fetches.
       - name: authenticate private modules
         shell: bash
         run: |
-          if [ -z "${{ secrets.GH_PAT }}" ]; then
-            echo "::error::GH_PAT secret is not set; private modules (host-sdk, workspace-spec) cannot be fetched"
-            exit 1
-          fi
-          git config --global url."https://x-access-token:${{ secrets.GH_PAT }}@github.com/".insteadOf "https://github.com/"
+          git config --global url."https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/".insteadOf "https://github.com/"
           echo "GOPRIVATE=github.com/Ben-guanzhi/host-sdk,github.com/Ben-guanzhi/workspace-spec" >> "$GITHUB_ENV"
 
       # frontend/tests/a11yContract.test.ts and contrast.test.ts read
